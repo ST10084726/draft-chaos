@@ -15,7 +15,7 @@ import { createRoom } from '@/lib/roomsApi';
 
 const DEFAULTS = {
   maxPlayers: 8,
-  totalRounds: 3,
+  totalRounds: 1,
   draftTimerSeconds: 60 as 30 | 60 | 90 | 120,
   categorySelectionMode: 'wheel_of_brainrot' as CategorySelectionMode,
   brainrotIntensity: 'cooked' as BrainrotIntensity,
@@ -124,9 +124,9 @@ export function CreateRoomPage() {
             <input
               type="number"
               min={2}
-              max={10}
+              max={8}
               value={maxPlayers}
-              onChange={(e) => setMaxPlayers(Math.min(10, Math.max(2, Number(e.target.value) || 2)))}
+              onChange={(e) => setMaxPlayers(Math.min(8, Math.max(2, Number(e.target.value) || 2)))}
               className="w-full rounded-2xl bg-charcoal-900 border border-white/10 focus:border-lime-400 outline-none px-4 py-3"
             />
           </label>

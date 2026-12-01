@@ -73,6 +73,9 @@ const requiredTables = [
   'room_reactions',
   'draft_votes',
   'round_scores',
+  'auctions',
+  'auction_bids',
+  'auction_passes',
 ];
 report.checks.tables = {};
 for (const t of requiredTables) {
@@ -187,6 +190,29 @@ report.checks.rpc = {
   play_again: await probeRpc('play_again', {
     p_room_id: '00000000-0000-0000-0000-000000000000',
   }),
+  get_auction_state: await probeRpc('get_auction_state', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  place_auction_bid: await probeRpc('place_auction_bid', {
+    p_auction_id: '00000000-0000-0000-0000-000000000000',
+    p_amount: 1,
+  }),
+  pass_auction: await probeRpc('pass_auction', {
+    p_auction_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  finalize_auction: await probeRpc('finalize_auction', {
+    p_auction_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  lock_category_for_auction: await probeRpc('lock_category_for_auction', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+    p_category_slug: 'snacks',
+  }),
+  begin_auction_wheel: await probeRpc('begin_auction_wheel', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  start_auction_round: await probeRpc('start_auction_round', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
 };
 
 // RLS: direct writes must fail
@@ -207,6 +233,9 @@ const realtimeTables = [
   'room_reactions',
   'draft_votes',
   'round_scores',
+  'auctions',
+  'auction_bids',
+  'auction_passes',
 ];
 report.checks.realtime = {};
 for (const t of realtimeTables) {
@@ -229,10 +258,20 @@ const m5 =
   report.checks.rpc.play_again.exists &&
   report.checks.tables.draft_votes?.ok &&
   report.checks.tables.round_scores?.ok;
+const auction =
+  report.checks.rpc.get_auction_state.exists &&
+  report.checks.rpc.place_auction_bid.exists &&
+  report.checks.rpc.pass_auction.exists &&
+  report.checks.rpc.finalize_auction.exists &&
+  report.checks.rpc.lock_category_for_auction.exists &&
+  report.checks.tables.auctions?.ok &&
+  report.checks.tables.auction_bids?.ok &&
+  report.checks.tables.auction_passes?.ok;
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
 
-report.ready_for_live_two_player = Boolean(anonOk && seeded && playable && m2 && m3 && m4 && m5 && realtimeOk && rlsOk);
+report.ready_for_live_auction = Boolean(anonOk && seeded && playable && m2 && m3 && m5 && auction && realtimeOk && rlsOk);
+report.ready_for_live_two_player = report.ready_for_live_auction;
 report.summary = {
   anonOk,
   seeded,
@@ -241,6 +280,7 @@ report.summary = {
   m3,
   m4,
   m5,
+  auction,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -256,6 +296,11 @@ if (!m4) report.next_steps.push('Apply 20261127140000_draft_gameplay.sql');
 if (!m5) {
   report.next_steps.push(
     'Apply Milestone 5 SQL: supabase/migrations/20261127150000_reveal_voting_scoring.sql (then optionally scripts/enable_realtime.sql).',
+  );
+}
+if (!auction) {
+  report.next_steps.push(
+    'Apply live auction SQL: scripts/SETUP_LIVE_AUCTION.sql (or supabase/migrations/20261127160000_live_auction.sql) in the Supabase SQL Editor.',
   );
 }
 if (!seeded || !playable) {

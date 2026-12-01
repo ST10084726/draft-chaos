@@ -165,7 +165,9 @@ export function RoundResults({ state, isHost, busy, onNextRound }: Props) {
           })}
       </div>
 
-      <AchievementBadges achievements={myAchievements} title="Your aura this round" />
+      {myAchievements.length > 0 && state.room.settings?.gameplay !== 'auction' && (
+        <AchievementBadges achievements={myAchievements} title="Your aura this round" />
+      )}
       <SessionLeaderboard rows={state.leaderboard} highlightId={primary?.room_player_id} />
 
       <p className="text-center text-xs text-white/45">

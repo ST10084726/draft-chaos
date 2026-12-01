@@ -2,24 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Room, RoomPlayer } from '@/lib/gameTypes';
 import { useRoundState } from '@/hooks/useRoundState';
 import { usePostDraftState } from '@/hooks/usePostDraftState';
-import { NominationPhase } from '@/components/game/NominationPhase';
+import { HostCategoryStart } from '@/components/game/HostCategoryStart';
 import { WheelOfBrainrot } from '@/components/game/WheelOfBrainrot';
-import { CategoryVotePhase } from '@/components/game/CategoryVotePhase';
-import { CategoryReveal } from '@/components/game/CategoryReveal';
-import { DraftBoard } from '@/components/game/DraftBoard';
+import { AuctionBoard } from '@/components/game/AuctionBoard';
 import { DraftReveal } from '@/components/game/DraftReveal';
 import { DraftVoting } from '@/components/game/DraftVoting';
 import { RoundResults } from '@/components/game/RoundResults';
 import { FinalResults } from '@/components/game/FinalResults';
-import {
-  beginDrafting,
-  castCategoryVote,
-  closeNominations,
-  finalizeCategoryVotes,
-  finalizeWheelReveal,
-  nominateCategory,
-  spinWheel,
-} from '@/lib/roundApi';
+import { finalizeWheelReveal, spinWheel } from '@/lib/roundApi';
+import { beginAuctionWheel, lockCategoryForAuction } from '@/lib/auctionApi';
 import {
   beginDraftVoting,
   castDraftVote,
@@ -41,7 +32,7 @@ interface Props {
 }
 
 export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Props) {
-  const { round, nominations, votes, loading, refresh } = useRoundState(room.id, room.status);
+  const { round, loading, refresh } = useRoundState(room.id, room.status);
   const {
     state: postDraft,
     loading: postLoading,
@@ -56,40 +47,12 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
     await onRoomRefresh();
   }, [refresh, refreshPostDraft, onRoomRefresh]);
 
-  // Auto-close nominations when timer expires
-  useEffect(() => {
-    if (!round || round.status !== 'nominating' || !round.nomination_ends_at) return;
-    const ms = new Date(round.nomination_ends_at).getTime() - Date.now();
-    if (ms > 0) {
-      const id = window.setTimeout(() => {
-        if (!isHost) return;
-        void closeNominations(round.id).then(() => sync()).catch(() => undefined);
-      }, ms + 50);
-      return () => clearTimeout(id);
-    }
-    if (isHost) {
-      void closeNominations(round.id).then(() => sync()).catch(() => undefined);
-    }
-  }, [round, isHost, sync]);
-
-  // Auto-finalize category votes when timer expires
-  useEffect(() => {
-    if (!round || round.status !== 'category_vote' || !round.phase_ends_at) return;
-    if (room.category_selection_mode === 'host_pick') return;
-    const ms = new Date(round.phase_ends_at).getTime() - Date.now();
-    const id = window.setTimeout(() => {
-      if (!isHost) return;
-      void finalizeCategoryVotes(round.id).then(() => sync()).catch(() => undefined);
-    }, Math.max(0, ms) + 50);
-    return () => clearTimeout(id);
-  }, [round, isHost, room.category_selection_mode, sync]);
-
   // Ensure wheel reveal advances even if the animation callback misses.
   useEffect(() => {
     if (!round || round.status !== 'wheel' || !round.spin_started_at || !isHost) return;
     const roundId = round.id;
-    const duration = round.spin_duration_ms ?? 6000;
-    const due = new Date(round.spin_started_at).getTime() + duration + 800;
+    const duration = round.spin_duration_ms ?? 4000;
+    const due = new Date(round.spin_started_at).getTime() + duration + 600;
     const delay = Math.max(0, due - Date.now());
     let cancelled = false;
     let tries = 0;
@@ -118,7 +81,7 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
     sync,
   ]);
 
-  // Reveal parade → voting (primitive deps so poll refresh does not reset the timer)
+  // Reveal parade → voting
   useEffect(() => {
     if (!round || round.status !== 'reveal' || !round.phase_ends_at) return;
     const roundId = round.id;
@@ -173,7 +136,7 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
       <div className="glass rounded-3xl p-6 text-center">
         <p className="font-display uppercase text-warning-400">Round not ready</p>
         <p className="mt-2 text-sm text-white/60">
-          Apply the Milestone 3 SQL migration (`20261127133000_category_selection_and_wheel.sql`) then start a new game.
+          Apply the live auction SQL (`scripts/SETUP_LIVE_AUCTION.sql`) then start a new game.
         </p>
       </div>
     );
@@ -191,17 +154,14 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
         </div>
       )}
 
-      {round?.status === 'nominating' && (
-        <NominationPhase
+      {(round?.status === 'category_select' || room.status === 'category_select') && round && (
+        <HostCategoryStart
           room={room}
-          players={players}
-          me={me}
-          nominations={nominations}
-          endsAt={round.nomination_ends_at}
+          round={round}
           isHost={isHost}
           busy={busy}
-          onNominate={(slug) => run(() => nominateCategory(round.id, slug))}
-          onClose={() => run(() => closeNominations(round.id))}
+          onPick={(slug) => run(() => lockCategoryForAuction(round.id, slug))}
+          onWheel={() => run(() => beginAuctionWheel(round.id))}
         />
       )}
 
@@ -215,32 +175,8 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
         />
       )}
 
-      {round?.status === 'category_vote' && (
-        <CategoryVotePhase
-          room={room}
-          round={round}
-          players={players}
-          me={me}
-          votes={votes}
-          isHost={isHost}
-          busy={busy}
-          onVote={(slug) => run(() => castCategoryVote(round.id, slug))}
-          onFinalize={() => run(() => finalizeCategoryVotes(round.id))}
-        />
-      )}
-
-      {round?.status === 'category_reveal' && (
-        <CategoryReveal
-          room={room}
-          round={round}
-          isHost={isHost}
-          busy={busy}
-          onBeginDraft={() => run(() => beginDrafting(round.id))}
-        />
-      )}
-
-      {round?.status === 'drafting' && (
-        <DraftBoard
+      {(round?.status === 'auctioning' || room.status === 'auctioning') && round && (
+        <AuctionBoard
           room={room}
           round={round}
           players={players}
@@ -249,8 +185,17 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
         />
       )}
 
-      {(round?.status === 'reveal' || room.status === 'reveal') && round?.status !== 'drafting' && (
-        postDraftReady ? (
+      {/* Brief category_reveal should already transition via lock RPC; show loader if stuck */}
+      {round?.status === 'category_reveal' && room.status !== 'auctioning' && (
+        <div className="py-12 text-center">
+          <Loader2 className="mx-auto h-7 w-7 animate-spin text-lime-300" />
+          <p className="mt-3 text-sm text-white/50">Opening the auction floor…</p>
+        </div>
+      )}
+
+      {(round?.status === 'reveal' || room.status === 'reveal') &&
+        round?.status !== 'auctioning' &&
+        (postDraftReady ? (
           <DraftReveal
             state={postDraft}
             isHost={isHost}
@@ -258,12 +203,12 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
             onBeginVoting={() => run(() => beginDraftVoting(round!.id))}
           />
         ) : (
-          <PhaseLoader label="Loading draft reveal…" />
-        )
-      )}
+          <PhaseLoader label="Loading lineup reveal…" />
+        ))}
 
-      {(round?.status === 'voting' || room.status === 'voting') && round?.status !== 'reveal' && (
-        postDraftReady ? (
+      {(round?.status === 'voting' || room.status === 'voting') &&
+        round?.status !== 'reveal' &&
+        (postDraftReady ? (
           <DraftVoting
             state={postDraft}
             isHost={isHost}
@@ -273,11 +218,11 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
           />
         ) : (
           <PhaseLoader label="Loading voting…" />
-        )
-      )}
+        ))}
 
-      {(room.status === 'round_results' || (round?.status === 'complete' && room.status !== 'finished')) && (
-        postDraftReady ? (
+      {(room.status === 'round_results' ||
+        (round?.status === 'complete' && room.status !== 'finished')) &&
+        (postDraftReady ? (
           <RoundResults
             state={postDraft}
             isHost={isHost}
@@ -286,11 +231,10 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
           />
         ) : (
           <PhaseLoader label="Loading results…" />
-        )
-      )}
+        ))}
 
-      {room.status === 'finished' && (
-        postDraftReady ? (
+      {room.status === 'finished' &&
+        (postDraftReady ? (
           <FinalResults
             state={postDraft}
             isHost={isHost}
@@ -300,8 +244,7 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
           />
         ) : (
           <PhaseLoader label="Loading final results…" />
-        )
-      )}
+        ))}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 export type RoomStatus =
   | 'lobby'
   | 'nominating'
+  | 'category_select'
   | 'category_vote'
   | 'wheel'
   | 'category_reveal'
   | 'drafting'
+  | 'auctioning'
   | 'reveal'
   | 'voting'
   | 'round_results'
@@ -12,10 +14,12 @@ export type RoomStatus =
 
 export type RoundStatus =
   | 'nominating'
+  | 'category_select'
   | 'category_vote'
   | 'wheel'
   | 'category_reveal'
   | 'drafting'
+  | 'auctioning'
   | 'reveal'
   | 'voting'
   | 'complete';
@@ -340,6 +344,20 @@ export function mapRoomError(code: string): { title: string; hint: string } {
       };
     case 'CATEGORY_NOT_FEASIBLE':
       return { title: 'Category cannot finish a $20 draft.', hint: 'Re-seed with balanced pricing (min five ≤ $20).' };
+    case 'CATEGORY_CAPACITY':
+      return { title: 'Not enough items for this lobby.', hint: 'Pick a deeper category or play with fewer people.' };
+    case 'INVALID_BID':
+      return { title: 'Bid amount rejected.', hint: 'First bid equals start price; then +$1 each time.' };
+    case 'CANNOT_PASS_WHILE_LEADING':
+      return { title: 'You are winning this item.', hint: 'Stay on the bid or wait out the clock.' };
+    case 'ALREADY_PASSED':
+      return { title: 'You already passed.', hint: 'Wait for the next item.' };
+    case 'AUCTION_CLOSED':
+      return { title: 'Auction already closed.', hint: 'Watch for the next item.' };
+    case 'AUCTION_NOT_FOUND':
+      return { title: 'Auction missing.', hint: 'Refresh — the next lot may already be live.' };
+    case 'TIMER_NOT_EXPIRED':
+      return { title: 'Clock still ticking.', hint: 'Bids stay open until the timer hits zero.' };
     case 'DRAFT_NOT_READY':
       return { title: 'Draft decks not dealt yet.', hint: 'Apply the Milestone 4 SQL migration and re-enter drafting.' };
     case 'REACTION_RATE_LIMIT':
@@ -405,11 +423,18 @@ export function extractRpcError(err: unknown): string {
     'TIMER_NOT_EXPIRED',
     'NO_CATEGORY_ITEMS',
     'CATEGORY_NOT_FEASIBLE',
+    'CATEGORY_CAPACITY',
     'DRAFT_NOT_READY',
     'DRAFT_CLOSED',
     'DRAFT_ALREADY_COMPLETE',
     'NO_CARD',
     'INVALID_ACTION',
+    'INVALID_BID',
+    'CANNOT_PASS_WHILE_LEADING',
+    'ALREADY_PASSED',
+    'AUCTION_CLOSED',
+    'AUCTION_NOT_FOUND',
+    'AUCTION_ALREADY_OPEN',
     'REACTION_RATE_LIMIT',
     'INVALID_REACTION',
     'REVEAL_NOT_READY',
@@ -501,4 +526,67 @@ export interface DraftStatePayload {
   reactions: DraftReactionView[];
   server_time: string;
   deadline_passed: boolean;
+}
+
+export interface AuctionItemView {
+  id: string;
+  name: string;
+  price_catalog: number;
+  description?: string | null;
+  image_url?: string | null;
+  meme_tag?: string | null;
+}
+
+export interface AuctionView {
+  id: string;
+  status: 'open' | 'awarded' | 'skipped' | 'cancelled';
+  sequence_index: number;
+  starting_price: number;
+  current_bid: number | null;
+  next_bid: number | null;
+  ends_at: string;
+  extended: boolean;
+  highest_bidder_id: string | null;
+  highest_bidder_name?: string | null;
+  highest_bidder_avatar?: string | null;
+  passed_ids: string[];
+  item: AuctionItemView | null;
+}
+
+export interface AuctionPlayerStrip {
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
+  budget_remaining: number;
+  picks_count: number;
+  is_self: boolean;
+  is_spectator: boolean;
+  is_connected: boolean;
+}
+
+export interface AuctionStatePayload {
+  room: Room;
+  round: GameRound;
+  me_room_player_id: string;
+  category: {
+    id: string;
+    slug: string;
+    name: string;
+    emoji: string;
+    objective?: string;
+  } | null;
+  auction: AuctionView | null;
+  me: {
+    budget_remaining: number;
+    picks_count: number;
+    draft_status: string;
+    picks: DraftPickView[];
+    is_spectator: boolean;
+    has_passed: boolean;
+    is_leading: boolean;
+    can_bid: boolean;
+    can_pass: boolean;
+  };
+  players: AuctionPlayerStrip[];
+  server_time: string;
 }

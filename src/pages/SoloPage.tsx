@@ -240,12 +240,12 @@ export function SoloPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-display text-xs uppercase text-lime-300/80">Solo Practice</p>
+          <p className="text-[10px] font-display uppercase tracking-[0.25em] text-white/40">Solo Practice</p>
           <h1 className="font-display text-3xl uppercase sm:text-4xl">
-            Cook without the <span className="text-grape-300">squad</span>
+            Buy / Skip <span className="text-lime-300">training</span>
           </h1>
           <p className="mt-2 text-sm text-white/55">
-            Local-only draft. No rooms, no fake votes — just $20 of pure decision damage.
+            Local buy/skip draft. Same $20 energy — no lobby required.
           </p>
         </div>
         <MuteButton />
@@ -253,7 +253,7 @@ export function SoloPage() {
 
       {phase === 'setup' && (
         <div className="mt-8 space-y-6">
-          <section className="glass rounded-3xl p-4 sm:p-5">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
             <h2 className="font-display text-xs uppercase text-white/50">Settings</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3 text-sm">
