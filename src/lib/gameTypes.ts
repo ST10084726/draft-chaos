@@ -1,0 +1,504 @@
+export type RoomStatus =
+  | 'lobby'
+  | 'nominating'
+  | 'category_vote'
+  | 'wheel'
+  | 'category_reveal'
+  | 'drafting'
+  | 'reveal'
+  | 'voting'
+  | 'round_results'
+  | 'finished';
+
+export type RoundStatus =
+  | 'nominating'
+  | 'category_vote'
+  | 'wheel'
+  | 'category_reveal'
+  | 'drafting'
+  | 'reveal'
+  | 'voting'
+  | 'complete';
+
+export interface WheelSegment {
+  index: number;
+  slug: string;
+  name: string;
+  emoji: string;
+  accent: string;
+  objective?: string;
+  weight: number;
+  is_mystery: boolean;
+}
+
+export interface WheelPayload {
+  mode?: string;
+  segments: WheelSegment[];
+  built_at?: string;
+  winner?: WheelSegment;
+}
+
+export interface VoteOption {
+  slug: string;
+  name: string;
+  emoji: string;
+  accent: string;
+  objective?: string;
+}
+
+export interface GameRound {
+  id: string;
+  room_id: string;
+  round_number: number;
+  status: RoundStatus;
+  selected_category_id: string | null;
+  selected_category_slug: string | null;
+  was_mystery_slice: boolean;
+  wheel_payload: WheelPayload;
+  vote_options: VoteOption[];
+  nomination_ends_at: string | null;
+  phase_started_at: string;
+  phase_ends_at: string | null;
+  spin_started_at: string | null;
+  spin_duration_ms: number | null;
+  target_rotation_deg: number | null;
+  winning_segment_index: number | null;
+  reveal_ends_at: string | null;
+  scoring_applied?: boolean;
+  result_payload?: ResultPayload;
+}
+
+export interface ResultPayload {
+  headline?: string;
+  is_draw?: boolean;
+  winner_ids?: string[];
+  winner_count?: number;
+  max_votes?: number;
+  reaction?: string;
+}
+
+export interface DraftLineupPick {
+  slot_index: number;
+  category_item_id: string;
+  item_name: string;
+  item_family?: string | null;
+  price_paid: number;
+  is_auto_filled: boolean;
+  image_url?: string | null;
+  meme_tag?: string | null;
+  description?: string | null;
+}
+
+export interface DraftLineup {
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
+  color_theme: ColorTheme;
+  score: number;
+  is_self: boolean;
+  is_host?: boolean;
+  budget_remaining: number;
+  money_spent: number;
+  draft_title: string;
+  draft_status: string;
+  picks: DraftLineupPick[];
+}
+
+export interface RoundScoreRow {
+  id?: string;
+  round_id: string;
+  room_id: string;
+  room_player_id: string;
+  vote_count: number;
+  placement: number;
+  points_awarded: number;
+  is_winner: boolean;
+  meme_award: string | null;
+  money_spent: number;
+}
+
+export interface LeaderboardRow {
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
+  color_theme: ColorTheme;
+  score: number;
+  rounds_won: number;
+  votes_received: number;
+  meme_awards: string[];
+}
+
+export interface PostDraftCategory {
+  id: string;
+  slug: string;
+  name: string;
+  emoji: string;
+  objective: string;
+  accent: string;
+}
+
+export interface PostDraftVoting {
+  open: boolean;
+  votes_cast: number;
+  eligible_voters: number;
+  my_vote_target_id: string | null;
+  show_totals: boolean;
+  totals: Array<{
+    room_player_id: string;
+    display_name: string;
+    avatar: string;
+    vote_count: number;
+  }>;
+  phase_ends_at: string | null;
+}
+
+export interface RoundHistoryEntry {
+  round_number: number;
+  category_slug: string | null;
+  result_payload: ResultPayload;
+  scores: Array<{
+    room_player_id: string;
+    placement: number;
+    points_awarded: number;
+    vote_count: number;
+    is_winner: boolean;
+    meme_award: string | null;
+    display_name: string;
+    avatar: string;
+  }>;
+}
+
+export interface PostDraftState {
+  room: Room;
+  round: GameRound | null;
+  me_room_player_id: string;
+  category: PostDraftCategory | null;
+  lineups: DraftLineup[];
+  voting: PostDraftVoting;
+  scores: RoundScoreRow[];
+  leaderboard: LeaderboardRow[];
+  round_history: RoundHistoryEntry[];
+  result_payload: ResultPayload;
+  session_payload: Record<string, unknown>;
+  server_time: string;
+}
+
+export interface CategoryNomination {
+  id: string;
+  round_id: string;
+  room_player_id: string;
+  category_slug: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryVote {
+  id: string;
+  round_id: string;
+  room_player_id: string;
+  category_slug: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CategorySelectionMode = 'wheel_of_brainrot' | 'group_vote' | 'host_pick';
+export type WheelMode = 'fair_chaos' | 'democracy_chaos' | 'absolute_brainrot';
+export type BrainrotIntensity = 'mild' | 'cooked' | 'unhinged';
+export type ColorTheme = 'lime' | 'grape' | 'punch';
+
+export interface Room {
+  id: string;
+  code: string;
+  host_user_id: string;
+  status: RoomStatus;
+  current_round: number;
+  total_rounds: number;
+  max_players: number;
+  draft_timer_seconds: 30 | 60 | 90 | 120;
+  category_selection_mode: CategorySelectionMode;
+  wheel_mode: WheelMode;
+  brainrot_intensity: BrainrotIntensity;
+  is_public: boolean;
+  mystery_slice_enabled: boolean;
+  no_repeat_categories?: boolean;
+  used_category_slugs?: string[];
+  nomination_seconds?: number;
+  host_grace_seconds: number;
+  settings: Record<string, unknown>;
+  session_payload?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+}
+
+export interface RoomPlayer {
+  id: string;
+  room_id: string;
+  user_id: string;
+  display_name: string;
+  avatar: string;
+  color_theme: ColorTheme;
+  is_host: boolean;
+  is_ready: boolean;
+  is_connected: boolean;
+  is_removed: boolean;
+  intentionally_left: boolean;
+  score: number;
+  joined_at: string;
+  last_seen_at: string;
+}
+
+export interface CreateRoomInput {
+  displayName: string;
+  avatar: string;
+  colorTheme: ColorTheme;
+  maxPlayers: number;
+  totalRounds: number;
+  draftTimerSeconds: 30 | 60 | 90 | 120;
+  categorySelectionMode: CategorySelectionMode;
+  brainrotIntensity: BrainrotIntensity;
+  isPublic: boolean;
+  mysterySliceEnabled: boolean;
+  wheelMode: WheelMode;
+}
+
+export interface JoinRoomInput {
+  code: string;
+  displayName: string;
+  avatar: string;
+  colorTheme: ColorTheme;
+}
+
+export const AVATAR_OPTIONS = [
+  '🎮', '🔥', '💀', '🧠', '🤡', '🐐', '🦊', '🐯', '🦄', '🐸',
+  '😎', '😈', '👻', '🤖', '🧃', '🍕', '⚽', '🎯', '🌀', '🇿🇦',
+] as const;
+
+export const WAITING_MESSAGES = [
+  'Waiting for the squad to lock in…',
+  'Someone is still choosing their villain arc.',
+  'Negative aura detected in the lobby.',
+  'Democracy is buffering.',
+  'Host is cooking. Do not disturb.',
+  'One more ready check away from chaos.',
+] as const;
+
+export function mapRoomError(code: string): { title: string; hint: string } {
+  switch (code) {
+    case 'ROOM_NOT_FOUND':
+      return { title: "Bro, that room code doesn't exist.", hint: 'Double-check the six characters or ask your host to resend the invite.' };
+    case 'ROOM_FULL':
+      return { title: "The room is cooked. It's full.", hint: 'Ask the host to raise the player cap or open a new room.' };
+    case 'GAME_ALREADY_STARTED':
+      return { title: 'Your friends already started without you.', hint: 'If you were already in, refresh to reconnect. Otherwise wait for the next lobby.' };
+    case 'ROOM_EXPIRED':
+      return { title: 'This room has negative aura.', hint: 'It expired. Create a fresh room and share a new code.' };
+    case 'PLAYER_REMOVED':
+      return { title: 'You got removed from the lobby.', hint: 'Ask the host for a rematch invite — or start your own room.' };
+    case 'DISPLAY_NAME_TAKEN':
+      return { title: 'That display name is already cooking in this room.', hint: 'Pick a different name and try again.' };
+    case 'INVALID_DISPLAY_NAME':
+      return { title: 'That name is not it.', hint: 'Use 1–20 characters. No empty vibes.' };
+    case 'NEED_MORE_PLAYERS':
+      return { title: 'Need at least two players.', hint: 'Share the invite link and wait for one more friend.' };
+    case 'PLAYERS_NOT_READY':
+      return { title: 'Not everyone is ready.', hint: 'Nudge the lobby until every connected player hits Ready.' };
+    case 'HOST_ONLY':
+      return { title: 'Host-only move.', hint: 'Only the host can change settings, remove players, or start the game.' };
+    case 'NOT_AUTHENTICATED':
+      return { title: 'Auth buffer empty.', hint: 'Refresh the page to get a secure anonymous session, then try again.' };
+    case 'NOT_A_MEMBER':
+      return { title: "You're not in this lobby.", hint: 'Join with the room code first.' };
+    case 'NOMINATIONS_CLOSED':
+      return { title: 'Nominations already closed.', hint: 'Wait for the wheel or vote phase.' };
+    case 'SPIN_ALREADY_STARTED':
+      return { title: 'The wheel is already cooking.', hint: 'Duplicate spins are blocked. Watch the spin.' };
+    case 'SPIN_IN_PROGRESS':
+      return { title: 'Spin still in progress.', hint: 'Let the animation finish before revealing.' };
+    case 'WHEEL_NOT_READY':
+      return { title: 'Wheel not ready.', hint: 'Close nominations first so segments can be built.' };
+    case 'NO_ELIGIBLE_CATEGORIES':
+      return { title: 'No eligible categories left.', hint: 'Disable no-repeat or add more categories.' };
+    case 'INVALID_CATEGORY':
+      return { title: 'That category is not eligible.', hint: 'Pick another from the live library.' };
+    case 'INSUFFICIENT_FUNDS':
+      return { title: 'Wallet empty. Negative aura.', hint: 'Skip this card or wait for something cheaper.' };
+    case 'DRAFT_FULL':
+      return { title: 'Five slots locked.', hint: 'Your draft is complete — wait for the squad.' };
+    case 'DUPLICATE_ITEM':
+      return { title: 'Already drafted that one.', hint: 'No clones. Skip and keep cooking.' };
+    case 'DUPLICATE_FAMILY':
+      return { title: 'Family feud blocked.', hint: 'You already own a variant of this character.' };
+    case 'FEASIBILITY_BLOCK':
+      return { title: 'That move bricks the draft.', hint: 'Buying or skipping here would make five picks impossible. Choose the other option.' };
+    case 'TIMER_EXPIRED':
+      return { title: 'Clock ran out.', hint: 'The server auto-fills remaining slots with affordable cards.' };
+    case 'NO_CATEGORY_ITEMS':
+      return {
+        title: 'Catalog not seeded.',
+        hint: 'In Supabase SQL Editor run scripts/SETUP_SEED_AND_REALTIME.sql, then locally: npm run seed:push',
+      };
+    case 'CATEGORY_NOT_FEASIBLE':
+      return { title: 'Category cannot finish a $20 draft.', hint: 'Re-seed with balanced pricing (min five ≤ $20).' };
+    case 'DRAFT_NOT_READY':
+      return { title: 'Draft decks not dealt yet.', hint: 'Apply the Milestone 4 SQL migration and re-enter drafting.' };
+    case 'REACTION_RATE_LIMIT':
+      return { title: 'Slow down, reaction merchant.', hint: 'Wait a couple seconds between emoji spam.' };
+    case 'INVALID_REACTION':
+      return { title: 'Unknown reaction.', hint: 'Use one of the preset reaction buttons.' };
+    case 'REVEAL_NOT_READY':
+      return { title: 'Reveal not ready.', hint: 'Wait until every draft is locked.' };
+    case 'NO_SELF_VOTE':
+      return { title: 'You cannot vote for yourself.', hint: 'Pick another draft. Democracy has standards.' };
+    case 'INVALID_VOTE_TARGET':
+      return { title: 'That draft is not eligible.', hint: 'Vote for an active player in this round.' };
+    case 'VOTING_CLOSED':
+      return { title: 'Voting is closed.', hint: 'Wait for the results screen.' };
+    case 'NOT_READY_FOR_NEXT_ROUND':
+      return { title: 'Next round is locked.', hint: 'Finish voting first, or the session is already complete.' };
+    case 'SESSION_COMPLETE':
+      return { title: 'Session complete.', hint: 'Check the final leaderboard or hit Play Again.' };
+    case 'NOT_READY_FOR_PLAY_AGAIN':
+      return { title: 'Play Again is locked.', hint: 'Finish the session before resetting the room.' };
+    case 'SESSION_NOT_FINISHED':
+      return { title: 'Session still cooking.', hint: 'Return to lobby is available after the final round.' };
+    default:
+      return { title: 'Something chaotic happened.', hint: 'Try again in a second. If it keeps failing, create a new room.' };
+  }
+}
+
+export function extractRpcError(err: unknown): string {
+  if (!err || typeof err !== 'object') return 'UNKNOWN';
+  const maybe = err as { message?: string; code?: string; details?: string; hint?: string };
+  const raw = `${maybe.message ?? ''} ${maybe.details ?? ''} ${maybe.hint ?? ''}`.toUpperCase();
+  const known = [
+    'ROOM_NOT_FOUND',
+    'ROOM_FULL',
+    'GAME_ALREADY_STARTED',
+    'ROOM_EXPIRED',
+    'PLAYER_REMOVED',
+    'DISPLAY_NAME_TAKEN',
+    'INVALID_DISPLAY_NAME',
+    'NEED_MORE_PLAYERS',
+    'PLAYERS_NOT_READY',
+    'HOST_ONLY',
+    'NOT_AUTHENTICATED',
+    'NOT_A_MEMBER',
+    'INVALID_MAX_PLAYERS',
+    'INVALID_ROUNDS',
+    'INVALID_DRAFT_TIMER',
+    'MAX_PLAYERS_BELOW_CURRENT',
+    'NOMINATIONS_CLOSED',
+    'SPIN_ALREADY_STARTED',
+    'SPIN_IN_PROGRESS',
+    'WHEEL_NOT_READY',
+    'NO_ELIGIBLE_CATEGORIES',
+    'INVALID_CATEGORY',
+    'VOTING_CLOSED',
+    'ROUND_NOT_FOUND',
+    'INSUFFICIENT_FUNDS',
+    'DRAFT_FULL',
+    'DUPLICATE_ITEM',
+    'DUPLICATE_FAMILY',
+    'FEASIBILITY_BLOCK',
+    'TIMER_EXPIRED',
+    'TIMER_NOT_EXPIRED',
+    'NO_CATEGORY_ITEMS',
+    'CATEGORY_NOT_FEASIBLE',
+    'DRAFT_NOT_READY',
+    'DRAFT_CLOSED',
+    'DRAFT_ALREADY_COMPLETE',
+    'NO_CARD',
+    'INVALID_ACTION',
+    'REACTION_RATE_LIMIT',
+    'INVALID_REACTION',
+    'REVEAL_NOT_READY',
+    'NO_SELF_VOTE',
+    'INVALID_VOTE_TARGET',
+    'NOT_READY_FOR_NEXT_ROUND',
+    'SESSION_COMPLETE',
+    'NOT_READY_FOR_PLAY_AGAIN',
+    'SESSION_NOT_FINISHED',
+  ];
+  for (const code of known) {
+    if (raw.includes(code)) return code;
+  }
+  return maybe.message || 'UNKNOWN';
+}
+
+export interface DraftCardView {
+  item_id?: string;
+  key?: string;
+  name: string;
+  price: number;
+  description?: string;
+  meme_tag?: string | null;
+  family?: string | null;
+  image_url?: string | null;
+}
+
+export interface DraftPickView {
+  id: string;
+  slot_index: number;
+  price_paid: number;
+  item_name: string;
+  item_family?: string | null;
+  category_item_id: string;
+  is_auto_filled: boolean;
+}
+
+export interface DraftOpponentProgress {
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
+  color_theme: ColorTheme;
+  picks_count: number;
+  draft_status: 'drafting' | 'completed' | 'timeout_completed';
+  is_connected: boolean;
+  is_self: boolean;
+}
+
+export interface DraftReactionView {
+  id: string;
+  reaction_key: string;
+  message: string | null;
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
+  created_at: string;
+}
+
+export interface DraftStatePayload {
+  room: Room;
+  round: Pick<
+    GameRound,
+    | 'id'
+    | 'room_id'
+    | 'round_number'
+    | 'status'
+    | 'selected_category_id'
+    | 'selected_category_slug'
+    | 'phase_started_at'
+    | 'phase_ends_at'
+    | 'was_mystery_slice'
+  >;
+  me: {
+    room_player_id: string;
+    budget_remaining: number;
+    picks_count: number;
+    current_card_index: number;
+    draft_status: 'drafting' | 'completed' | 'timeout_completed';
+    draft_title: string | null;
+    completed_at: string | null;
+    current_card: DraftCardView | null;
+    can_buy: boolean;
+    can_skip: boolean;
+    buy_block_reason?: string | null;
+    skip_block_reason?: string | null;
+    picks: DraftPickView[];
+  };
+  opponents: DraftOpponentProgress[];
+  reactions: DraftReactionView[];
+  server_time: string;
+  deadline_passed: boolean;
+}

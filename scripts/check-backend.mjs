@@ -1,0 +1,279 @@
+/**
+ * Readiness probe for Draft Chaos multiplayer (anon key only).
+ * Usage: npm run backend:check
+ */
+import { createClient } from '@supabase/supabase-js';
+
+const url = process.env.VITE_SUPABASE_URL;
+const key = process.env.VITE_SUPABASE_ANON_KEY;
+
+if (!url || !key) {
+  console.error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY');
+  process.exit(1);
+}
+
+const sb = createClient(url, key, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+async function probeRpc(name, args) {
+  const { error } = await sb.rpc(name, args);
+  if (!error) return { exists: true, ok: true };
+  const m = `${error.message ?? ''} ${error.details ?? ''} ${error.code ?? ''}`;
+  if (/Could not find the function|PGRST202|does not exist/i.test(m)) {
+    return { exists: false, msg: m.slice(0, 140) };
+  }
+  return { exists: true, rejected: true, msg: m.slice(0, 180) };
+}
+
+async function tableCount(name) {
+  const { count, error } = await sb.from(name).select('*', { count: 'exact', head: true });
+  if (error) return { ok: false, msg: error.message };
+  return { ok: true, count };
+}
+
+async function subscribeTable(table) {
+  return new Promise((resolve) => {
+    const channel = sb.channel(`probe-${table}-${Math.random().toString(36).slice(2, 7)}`);
+    const timer = setTimeout(() => {
+      void sb.removeChannel(channel);
+      resolve({ table, status: 'timeout' });
+    }, 5000);
+    channel
+      .on('postgres_changes', { event: '*', schema: 'public', table }, () => undefined)
+      .subscribe((status, err) => {
+        if (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          clearTimeout(timer);
+          void sb.removeChannel(channel);
+          resolve({ table, status, err: err?.message ?? null });
+        }
+      });
+  });
+}
+
+const report = { host: new URL(url).host, checks: {} };
+
+{
+  const { data, error } = await sb.auth.signInAnonymously();
+  report.checks.anonymous_auth = error
+    ? { ok: false, msg: error.message }
+    : { ok: true, uid_prefix: data.user?.id?.slice(0, 8) };
+}
+
+const requiredTables = [
+  'categories',
+  'category_items',
+  'rooms',
+  'room_players',
+  'rounds',
+  'category_nominations',
+  'category_votes',
+  'player_round_states',
+  'draft_picks',
+  'room_reactions',
+  'draft_votes',
+  'round_scores',
+];
+report.checks.tables = {};
+for (const t of requiredTables) {
+  report.checks.tables[t] = await tableCount(t);
+}
+
+{
+  const { data: cats, error } = await sb
+    .from('categories')
+    .select('id,slug,is_active')
+    .eq('is_active', true)
+    .order('sort_order');
+  const { count: itemCount, error: itemErr } = await sb
+    .from('category_items')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true);
+
+  // Per-category queries avoid PostgREST's default 1000-row cap on a single select.
+  const perCategory = [];
+  for (const c of cats ?? []) {
+    const { data: prices, error: priceErr } = await sb
+      .from('category_items')
+      .select('price')
+      .eq('category_id', c.id)
+      .eq('is_active', true);
+    if (priceErr) {
+      perCategory.push({ slug: c.slug, items: 0, min5: null, playable: false, error: priceErr.message });
+      continue;
+    }
+    const sorted = (prices ?? []).map((p) => p.price).sort((a, b) => a - b);
+    const min5 = sorted.length >= 5 ? sorted.slice(0, 5).reduce((s, p) => s + p, 0) : null;
+    perCategory.push({
+      slug: c.slug,
+      items: sorted.length,
+      min5,
+      playable: min5 !== null && min5 <= 20,
+    });
+  }
+
+  report.checks.catalog = {
+    categories_ok: !error,
+    items_ok: !itemErr,
+    category_count: cats?.length ?? 0,
+    item_count: itemCount ?? 0,
+    playable_categories: perCategory.filter((c) => c.playable).length,
+    unplayable: perCategory.filter((c) => !c.playable),
+    per_category: perCategory,
+  };
+}
+
+report.checks.rpc = {
+  // Invalid max_players proves the RPC exists without inserting a room.
+  create_room: await probeRpc('create_room', {
+    p_display_name: 'Probe',
+    p_avatar: '🎮',
+    p_color_theme: 'lime',
+    p_max_players: 1,
+    p_total_rounds: 3,
+    p_draft_timer_seconds: 60,
+    p_category_selection_mode: 'wheel_of_brainrot',
+    p_brainrot_intensity: 'cooked',
+    p_is_public: false,
+    p_mystery_slice_enabled: true,
+    p_wheel_mode: 'fair_chaos',
+  }),
+  join_room: await probeRpc('join_room', {
+    p_code: 'ZZZZZZ',
+    p_display_name: 'ProbeGuest',
+    p_avatar: '🔥',
+    p_color_theme: 'grape',
+  }),
+  get_round_state: await probeRpc('get_round_state', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  begin_drafting: await probeRpc('begin_drafting', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  get_draft_state: await probeRpc('get_draft_state', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  draft_action: await probeRpc('draft_action', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+    p_action: 'skip',
+    p_client_action_id: 'probe',
+  }),
+  finalize_draft_timeouts: await probeRpc('finalize_draft_timeouts', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  nominate_category: await probeRpc('nominate_category', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+    p_category_slug: 'snacks',
+  }),
+  spin_wheel: await probeRpc('spin_wheel', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  get_post_draft_state: await probeRpc('get_post_draft_state', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  begin_draft_voting: await probeRpc('begin_draft_voting', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  cast_draft_vote: await probeRpc('cast_draft_vote', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+    p_target_room_player_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  finalize_draft_votes: await probeRpc('finalize_draft_votes', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  start_next_round: await probeRpc('start_next_round', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+  }),
+  play_again: await probeRpc('play_again', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+  }),
+};
+
+// RLS: direct writes must fail
+report.checks.rls = {};
+for (const t of ['rooms', 'category_items', 'draft_picks', 'player_round_states']) {
+  const { error } = await sb.from(t).insert({});
+  report.checks.rls[`${t}_direct_insert_blocked`] = Boolean(error);
+}
+
+const realtimeTables = [
+  'rooms',
+  'room_players',
+  'rounds',
+  'category_nominations',
+  'category_votes',
+  'player_round_states',
+  'draft_picks',
+  'room_reactions',
+  'draft_votes',
+  'round_scores',
+];
+report.checks.realtime = {};
+for (const t of realtimeTables) {
+  report.checks.realtime[t] = await subscribeTable(t);
+}
+
+const anonOk = report.checks.anonymous_auth.ok;
+const seeded = (report.checks.catalog.item_count ?? 0) >= 100;
+const playable =
+  report.checks.catalog.playable_categories === report.checks.catalog.category_count &&
+  report.checks.catalog.category_count >= 20;
+const m2 = report.checks.rpc.create_room.exists;
+const m3 = report.checks.rpc.get_round_state.exists && report.checks.rpc.spin_wheel.exists;
+const m4 = report.checks.rpc.get_draft_state.exists && report.checks.rpc.draft_action.exists;
+const m5 =
+  report.checks.rpc.get_post_draft_state.exists &&
+  report.checks.rpc.cast_draft_vote.exists &&
+  report.checks.rpc.finalize_draft_votes.exists &&
+  report.checks.rpc.start_next_round.exists &&
+  report.checks.rpc.play_again.exists &&
+  report.checks.tables.draft_votes?.ok &&
+  report.checks.tables.round_scores?.ok;
+const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
+const rlsOk = Object.values(report.checks.rls).every(Boolean);
+
+report.ready_for_live_two_player = Boolean(anonOk && seeded && playable && m2 && m3 && m4 && m5 && realtimeOk && rlsOk);
+report.summary = {
+  anonOk,
+  seeded,
+  playable,
+  m2,
+  m3,
+  m4,
+  m5,
+  realtimeOk,
+  rlsOk,
+  categories: report.checks.catalog.category_count,
+  items: report.checks.catalog.item_count,
+  playable_categories: report.checks.catalog.playable_categories,
+};
+
+report.next_steps = [];
+if (!anonOk) report.next_steps.push('Enable Anonymous Sign-Ins in Supabase Auth → Providers');
+if (!m2) report.next_steps.push('Apply 20261127120000_create_multiplayer_rooms.sql');
+if (!m3) report.next_steps.push('Apply 20261127133000_category_selection_and_wheel.sql');
+if (!m4) report.next_steps.push('Apply 20261127140000_draft_gameplay.sql');
+if (!m5) {
+  report.next_steps.push(
+    'Apply Milestone 5 SQL: supabase/migrations/20261127150000_reveal_voting_scoring.sql (then optionally scripts/enable_realtime.sql).',
+  );
+}
+if (!seeded || !playable) {
+  report.next_steps.push(
+    'category_items is empty — run scripts/SETUP_SEED_AND_REALTIME.sql in SQL Editor, then npm run seed:push (or seed_part2.sql / scripts/seed_items/*.sql).',
+  );
+}
+if (!realtimeOk) {
+  report.next_steps.push(
+    'Enable Realtime: run scripts/enable_realtime.sql (also sets REPLICA IDENTITY FULL)',
+  );
+}
+if (!rlsOk) report.next_steps.push('RLS direct inserts were not blocked — review grants/policies');
+
+report.notes = [
+  'Channel SUBSCRIBED does not prove tables are in supabase_realtime publication. If lobby/draft UI lags, run scripts/enable_realtime.sql.',
+  'App includes 3s polling fallbacks so lobbies still sync when Realtime events are missing.',
+];
+
+console.log(JSON.stringify(report, null, 2));
+process.exit(report.ready_for_live_two_player ? 0 : 2);
