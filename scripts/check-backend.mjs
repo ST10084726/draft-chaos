@@ -213,6 +213,11 @@ report.checks.rpc = {
   start_auction_round: await probeRpc('start_auction_round', {
     p_round_id: '00000000-0000-0000-0000-000000000000',
   }),
+  start_live_auction: await probeRpc('start_live_auction', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+    p_mode: 'random',
+    p_category_slug: null,
+  }),
 };
 
 // RLS: direct writes must fail
@@ -267,10 +272,13 @@ const auction =
   report.checks.tables.auctions?.ok &&
   report.checks.tables.auction_bids?.ok &&
   report.checks.tables.auction_passes?.ok;
+const simplifyStart = Boolean(report.checks.rpc.start_live_auction?.exists);
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
 
-report.ready_for_live_auction = Boolean(anonOk && seeded && playable && m2 && m3 && m5 && auction && realtimeOk && rlsOk);
+report.ready_for_live_auction = Boolean(
+  anonOk && seeded && playable && m2 && m3 && m5 && auction && simplifyStart && realtimeOk && rlsOk,
+);
 report.ready_for_live_two_player = report.ready_for_live_auction;
 report.summary = {
   anonOk,
@@ -281,6 +289,7 @@ report.summary = {
   m4,
   m5,
   auction,
+  simplifyStart,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -301,6 +310,11 @@ if (!m5) {
 if (!auction) {
   report.next_steps.push(
     'Apply live auction SQL: scripts/SETUP_LIVE_AUCTION.sql (or supabase/migrations/20261127160000_live_auction.sql) in the Supabase SQL Editor.',
+  );
+}
+if (!simplifyStart) {
+  report.next_steps.push(
+    'Apply simplify-start SQL: scripts/SETUP_SIMPLIFY_START.sql (or supabase/migrations/20261202090000_simplify_start_game.sql).',
   );
 }
 if (!seeded || !playable) {

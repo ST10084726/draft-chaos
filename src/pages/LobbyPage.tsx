@@ -6,18 +6,15 @@ import { useAuth } from '@/lib/auth';
 import {
   leaveRoom,
   removePlayer,
-  setReady,
-  startGame,
+  startLiveAuction,
   updateRoomSettings,
   joinRoom,
+  type LiveAuctionStartMode,
 } from '@/lib/roomsApi';
 import { loadIdentity, saveIdentity } from '@/lib/types';
-import {
-  WAITING_MESSAGES,
-  mapRoomError,
-  type BrainrotIntensity,
-} from '@/lib/gameTypes';
+import { mapRoomError, type BrainrotIntensity } from '@/lib/gameTypes';
 import { GamePhaseRouter } from '@/components/game/GamePhaseRouter';
+import { CATEGORY_GROUPS, CATEGORY_LIBRARY } from '@/data/categories';
 
 export function LobbyPage() {
   const { code = '' } = useParams();
@@ -29,11 +26,10 @@ export function LobbyPage() {
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [autoJoinTried, setAutoJoinTried] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const waitingMessage = useMemo(
-    () => WAITING_MESSAGES[Math.floor(Date.now() / 8000) % WAITING_MESSAGES.length],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [players.length, room?.updated_at],
-  );
+  const [categoryMode, setCategoryMode] = useState<LiveAuctionStartMode>('random');
+  const [chosenSlug, setChosenSlug] = useState<string | null>(null);
+  const [catQuery, setCatQuery] = useState('');
+  const [catGroup, setCatGroup] = useState('All');
 
   const inviteUrl = useMemo(() => {
     if (!room) return '';
@@ -74,8 +70,12 @@ export function LobbyPage() {
   }, [me]);
 
   const isHost = Boolean(me?.is_host || (user && room && room.host_user_id === user.id));
-  const connectedReadyCount = players.filter((p) => p.is_connected && p.is_ready).length;
-  const canStart = isHost && players.length >= 2 && connectedReadyCount === players.length && room?.status === 'lobby';
+  const connectedCount = players.filter((p) => p.is_connected).length;
+  const canStart =
+    isHost &&
+    room?.status === 'lobby' &&
+    connectedCount >= 2 &&
+    (categoryMode !== 'choose' || Boolean(chosenSlug));
 
   const copyText = async (value: string, kind: 'code' | 'link') => {
     try {
@@ -105,20 +105,6 @@ export function LobbyPage() {
     await copyText(inviteUrl, 'link');
   };
 
-  const onToggleReady = async () => {
-    if (!room || !me) return;
-    setBusy(true);
-    setActionError(null);
-    try {
-      await setReady(room.id, !me.is_ready);
-      await refresh();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'UNKNOWN');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const onLeave = async () => {
     if (!room) return;
     setBusy(true);
@@ -132,11 +118,15 @@ export function LobbyPage() {
   };
 
   const onStart = async () => {
-    if (!room) return;
+    if (!room || busy) return;
     setBusy(true);
     setActionError(null);
     try {
-      await startGame(room.id);
+      await startLiveAuction(
+        room.id,
+        categoryMode,
+        categoryMode === 'choose' ? chosenSlug : null,
+      );
       await refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'UNKNOWN');
@@ -173,11 +163,19 @@ export function LobbyPage() {
     }
   };
 
+  const filteredCats = useMemo(() => {
+    const q = catQuery.trim().toLowerCase();
+    return CATEGORY_LIBRARY.filter((c) => {
+      if (catGroup !== 'All' && c.group !== catGroup) return false;
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q) || c.slug.includes(q);
+    });
+  }, [catQuery, catGroup]);
+
   if (!configured) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <p className="font-display text-xl uppercase text-warning-400">Supabase not configured</p>
-        <p className="mt-2 text-white/60">Follow docs/SUPABASE_SETUP.md, then refresh.</p>
       </div>
     );
   }
@@ -186,7 +184,7 @@ export function LobbyPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-lime-300" />
-        <p className="mt-4 text-white/60">Syncing lobby…</p>
+        <p className="mt-4 text-white/60">Loading lobby…</p>
       </div>
     );
   }
@@ -199,7 +197,7 @@ export function LobbyPage() {
         <p className="mt-2 text-white/60">{friendly.hint}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link to={`/join/${code}`} className="btn-primary">Try joining again</Link>
-          <Link to="/create" className="btn-secondary">Create a room</Link>
+          <Link to="/create" className="btn-secondary">Create a game</Link>
         </div>
       </div>
     );
@@ -209,42 +207,37 @@ export function LobbyPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-lime-300" />
-        <p className="mt-4 text-white/60">Pulling you into the lobby…</p>
       </div>
     );
   }
 
-  const emptySlots = Math.max(0, room.max_players - players.length);
   const actionFriendly = actionError ? mapRoomError(actionError) : null;
   const inGame = room.status !== 'lobby';
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 animate-slide-up">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-2xl px-4 py-6 animate-slide-up">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[10px] font-display uppercase tracking-[0.25em] text-white/40">Live auction lobby</p>
-          <h1 className="mt-2 font-display text-4xl uppercase">
-            <span className="text-lime-300">{room.code}</span>
-          </h1>
-          <p className="mt-2 text-sm text-white/55">{waitingMessage}</p>
+          <p className="text-[10px] font-display uppercase tracking-[0.25em] text-white/40">Lobby</p>
+          <h1 className="mt-1 font-display text-4xl uppercase text-lime-300">{room.code}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary !px-4 !py-2.5 text-xs" onClick={() => void copyText(room.code, 'code')}>
+          <button type="button" className="btn-secondary !px-3 !py-2 text-xs" onClick={() => void copyText(room.code, 'code')}>
             {copied === 'code' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             Code
           </button>
-          <button type="button" className="btn-secondary !px-4 !py-2.5 text-xs" onClick={() => void copyText(inviteUrl, 'link')}>
+          <button type="button" className="btn-secondary !px-3 !py-2 text-xs" onClick={() => void copyText(inviteUrl, 'link')}>
             {copied === 'link' ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
             Invite
           </button>
-          <button type="button" className="btn-secondary !px-4 !py-2.5 text-xs" onClick={() => void shareInvite()}>
-            <Share2 className="h-4 w-4" /> Share
+          <button type="button" className="btn-secondary !px-3 !py-2 text-xs" onClick={() => void shareInvite()}>
+            <Share2 className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       {inGame && (
-        <div className="mt-8">
+        <div className="mt-6">
           <GamePhaseRouter
             room={room}
             players={players}
@@ -254,112 +247,179 @@ export function LobbyPage() {
               await refresh();
             }}
           />
+          <button
+            type="button"
+            className="btn-secondary mt-4 w-full !text-danger-400"
+            disabled={busy}
+            onClick={() => void onLeave()}
+          >
+            <LogOut className="h-4 w-4" /> Leave
+          </button>
         </div>
       )}
 
       {!inGame && (
-        <div className="mt-8 space-y-6">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-sm uppercase text-white/70">Players</h2>
-              <span className="chip">{players.length}/{room.max_players}</span>
+        <div className="mt-6 space-y-4">
+          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-xs uppercase text-white/50">Players</h2>
+              <span className="chip">{connectedCount}/{room.max_players} connected</span>
             </div>
-            <div className="mt-4 space-y-2">
+            <ul className="space-y-2">
               {players.map((p) => (
-                <div
+                <li
                   key={p.id}
-                  className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${
-                    p.user_id === me.user_id ? 'border-lime-400/40 bg-lime-400/10' : 'border-white/10 bg-transparent'
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
+                    p.user_id === me.user_id ? 'border-lime-400/40 bg-lime-400/10' : 'border-white/10'
                   }`}
                 >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-charcoal-850 text-2xl">
-                    {p.avatar}
-                  </span>
+                  <span className="text-xl">{p.avatar}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-semibold">{p.display_name}</p>
-                      {p.is_host && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-display uppercase text-lime-300">
+                    <p className="truncate text-sm font-semibold">
+                      {p.display_name}
+                      {p.is_host ? (
+                        <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-display uppercase text-lime-300">
                           <Crown className="h-3 w-3" /> Host
                         </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-white/45">
-                      {p.is_connected ? 'Connected' : 'Reconnecting…'} · {p.is_ready ? 'Ready' : 'Not ready'}
+                      ) : null}
                     </p>
+                    <p className="text-[11px] text-white/40">{p.is_connected ? 'Connected' : 'Reconnecting…'}</p>
                   </div>
                   {isHost && p.user_id !== me.user_id && (
                     <button
                       type="button"
-                      className="rounded-xl p-2 text-white/40 hover:bg-danger-500/10 hover:text-danger-400"
+                      className="rounded-lg p-2 text-white/35 hover:text-danger-400"
+                      disabled={busy}
                       onClick={() => void onRemove(p.user_id)}
                       aria-label={`Remove ${p.display_name}`}
-                      disabled={busy}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}
-                </div>
+                </li>
               ))}
-              {Array.from({ length: emptySlots }).map((_, i) => (
-                <div
-                  key={`empty-${i}`}
-                  className="flex items-center gap-3 rounded-2xl border border-dashed border-white/10 px-4 py-3 text-white/30"
-                >
-                  <span className="text-sm">Waiting for invite…</span>
-                </div>
-              ))}
-            </div>
+            </ul>
           </section>
 
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03]">
+          {isHost ? (
+            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <h2 className="font-display text-xs uppercase text-white/50">Category</h2>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ['random', 'Random'],
+                    ['choose', 'Choose'],
+                    ['wheel', 'Wheel'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setCategoryMode(mode)}
+                    className={`rounded-xl border px-2 py-2.5 text-xs font-display uppercase ${
+                      categoryMode === mode
+                        ? 'border-lime-400/50 bg-lime-400/15 text-lime-200'
+                        : 'border-white/10 text-white/50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {categoryMode === 'random' && (
+                <p className="mt-3 text-sm text-white/50">Start picks a random eligible category and opens the auction.</p>
+              )}
+              {categoryMode === 'wheel' && (
+                <p className="mt-3 text-sm text-white/50">Start spins the Wheel of Brainrot, then opens the auction.</p>
+              )}
+              {categoryMode === 'choose' && (
+                <div className="mt-3 space-y-2">
+                  <input
+                    value={catQuery}
+                    onChange={(e) => setCatQuery(e.target.value)}
+                    placeholder="Search categories"
+                    className="w-full rounded-xl border border-white/10 bg-charcoal-900 px-3 py-2 text-sm outline-none focus:border-lime-400/40"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {['All', ...CATEGORY_GROUPS].map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setCatGroup(g)}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                          catGroup === g ? 'border-lime-400/40 text-lime-200' : 'border-white/10 text-white/40'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                    {filteredCats.map((cat) => (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => setChosenSlug(cat.slug)}
+                        className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm ${
+                          chosenSlug === cat.slug
+                            ? 'border-lime-400/50 bg-lime-400/10'
+                            : 'border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <span>{cat.emoji}</span>
+                        <span className="truncate font-medium">{cat.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-lime-300" />
+              <p className="mt-3 font-display text-sm uppercase">Waiting for Host</p>
+              <p className="mt-1 text-sm text-white/50">The game starts for everyone when the host hits Start.</p>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-white/10">
             <button
               type="button"
-              className="flex w-full items-center justify-between px-5 py-4 text-left"
+              className="flex w-full items-center justify-between px-4 py-3 text-left"
               onClick={() => setShowAdvanced((v) => !v)}
             >
-              <span className="font-display text-xs uppercase tracking-wide text-white/50">Advanced settings</span>
-              <ChevronDown className={`h-4 w-4 text-white/40 transition ${showAdvanced ? 'rotate-180' : ''}`} />
+              <span className="font-display text-[10px] uppercase tracking-wide text-white/45">Advanced</span>
+              <ChevronDown className={`h-4 w-4 text-white/35 transition ${showAdvanced ? 'rotate-180' : ''}`} />
             </button>
             {showAdvanced && (
-              <div className="space-y-3 border-t border-white/10 px-5 pb-5 pt-3">
-                <p className="text-xs text-white/45">
-                  Gameplay is live auction · Default 1 round · Category chosen after Start
-                </p>
+              <div className="space-y-2 border-t border-white/10 px-4 pb-4 text-sm text-white/50">
+                <p>Live auction · $20 · 5 picks · 10s lots · 1 round · max 8</p>
                 {isHost && (
-                  <>
-                    <label className="block text-xs text-white/50">
-                      Brainrot intensity
-                      <select
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-charcoal-900 px-3 py-2"
-                        value={room.brainrot_intensity}
-                        disabled={busy}
-                        onChange={(e) => void onSetting({ brainrotIntensity: e.target.value as BrainrotIntensity })}
-                      >
-                        <option value="mild">Mild</option>
-                        <option value="cooked">Cooked</option>
-                        <option value="unhinged">Unhinged</option>
-                      </select>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-white/70">
-                      <input
-                        type="checkbox"
-                        checked={room.mystery_slice_enabled}
-                        disabled={busy}
-                        onChange={(e) => void onSetting({ mysterySliceEnabled: e.target.checked })}
-                      />
-                      Mystery Slice (wheel)
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-white/70">
-                      <input
-                        type="checkbox"
-                        checked={room.is_public}
-                        disabled={busy}
-                        onChange={(e) => void onSetting({ isPublic: e.target.checked })}
-                      />
-                      Public room
-                    </label>
-                  </>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={room.mystery_slice_enabled}
+                      disabled={busy}
+                      onChange={(e) => void onSetting({ mysterySliceEnabled: e.target.checked })}
+                    />
+                    Mystery Slice (wheel)
+                  </label>
+                )}
+                {isHost && (
+                  <label className="block text-xs">
+                    Brainrot
+                    <select
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-charcoal-900 px-3 py-2"
+                      value={room.brainrot_intensity}
+                      disabled={busy}
+                      onChange={(e) => void onSetting({ brainrotIntensity: e.target.value as BrainrotIntensity })}
+                    >
+                      <option value="mild">Mild</option>
+                      <option value="cooked">Cooked</option>
+                      <option value="unhinged">Unhinged</option>
+                    </select>
+                  </label>
                 )}
               </div>
             )}
@@ -372,11 +432,8 @@ export function LobbyPage() {
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
-            <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => void onToggleReady()}>
-              {me.is_ready ? 'Not Ready' : 'Ready Up'}
-            </button>
-            {isHost && (
+          {isHost && (
+            <>
               <button
                 type="button"
                 className="btn-primary w-full disabled:opacity-40"
@@ -384,35 +441,27 @@ export function LobbyPage() {
                 onClick={() => void onStart()}
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Start Auction
+                Start Game
               </button>
-            )}
-            {!canStart && isHost && (
-              <p className="text-center text-xs text-white/40">
-                Need ≥2 ready players ({connectedReadyCount}/{players.length})
-              </p>
-            )}
-            <button
-              type="button"
-              className="btn-secondary w-full !text-danger-400 hover:!border-danger-500/50"
-              disabled={busy}
-              onClick={() => void onLeave()}
-            >
-              <LogOut className="h-4 w-4" /> Leave Room
-            </button>
-          </div>
-        </div>
-      )}
+              {!canStart && (
+                <p className="text-center text-xs text-white/40">
+                  {connectedCount < 2
+                    ? `Need at least 2 connected players (${connectedCount}/2)`
+                    : categoryMode === 'choose' && !chosenSlug
+                      ? 'Pick a category first'
+                      : 'Waiting…'}
+                </p>
+              )}
+            </>
+          )}
 
-      {inGame && (
-        <div className="mt-6">
           <button
             type="button"
-            className="btn-secondary w-full !text-danger-400 hover:!border-danger-500/50"
+            className="btn-secondary w-full !text-danger-400"
             disabled={busy}
             onClick={() => void onLeave()}
           >
-            <LogOut className="h-4 w-4" /> Leave Room
+            <LogOut className="h-4 w-4" /> Leave
           </button>
         </div>
       )}

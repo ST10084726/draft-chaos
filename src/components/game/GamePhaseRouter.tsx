@@ -47,6 +47,19 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
     await onRoomRefresh();
   }, [refresh, refreshPostDraft, onRoomRefresh]);
 
+  // Auto-spin once when host enters wheel (no extra Continue click)
+  useEffect(() => {
+    if (!round || round.status !== 'wheel' || round.spin_started_at || !isHost || busy) return;
+    const roundId = round.id;
+    const timer = window.setTimeout(() => {
+      void spinWheel(roundId)
+        .then(() => sync())
+        .catch(() => undefined);
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- primitive deps
+  }, [round?.id, round?.status, round?.spin_started_at, isHost, busy, sync]);
+
   // Ensure wheel reveal advances even if the animation callback misses.
   useEffect(() => {
     if (!round || round.status !== 'wheel' || !round.spin_started_at || !isHost) return;

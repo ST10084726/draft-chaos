@@ -76,10 +76,24 @@ export async function leaveRoom(roomId: string) {
 }
 
 export async function startGame(roomId: string) {
+  return startLiveAuction(roomId, 'random');
+}
+
+export type LiveAuctionStartMode = 'random' | 'choose' | 'wheel';
+
+export async function startLiveAuction(
+  roomId: string,
+  mode: LiveAuctionStartMode = 'random',
+  categorySlug?: string | null,
+) {
   const supabase = getSupabase();
-  const { data, error } = await supabase.rpc('start_game', { p_room_id: roomId });
+  const { data, error } = await supabase.rpc('start_live_auction', {
+    p_room_id: roomId,
+    p_mode: mode,
+    p_category_slug: categorySlug ?? null,
+  });
   if (error) throw new Error(extractRpcError(error));
-  return data as { room: Room };
+  return data as { room: Room; already_started?: boolean; mode?: string };
 }
 
 export async function removePlayer(roomId: string, targetUserId: string) {
