@@ -1,0 +1,276 @@
+{
+  "generated_at": "2026-12-02T13:10:56.204Z",
+  "total_active_items": 1194,
+  "with_image_url": 0,
+  "without_image_url": 1194,
+  "verified": 0,
+  "per_category": [
+    {
+      "slug": "premier-league-players",
+      "name": "Premier League Players",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Greatest Footballers of All Time",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "barclays-legends",
+      "name": "Barclays Legends",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "female-celebrities",
+      "name": "Female Celebrities",
+      "items": 40,
+      "with_image_url": 0,
+      "without_image_url": 40,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "male-celebrities",
+      "name": "Male Celebrities",
+      "items": 40,
+      "with_image_url": 0,
+      "without_image_url": 40,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Marvel Villains",
+      "items": 45,
+      "with_image_url": 0,
+      "without_image_url": 45,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Disney Characters",
+      "items": 55,
+      "with_image_url": 0,
+      "without_image_url": 55,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "disney-shows",
+      "name": "Disney Shows",
+      "items": 50,
+      "with_image_url": 0,
+      "without_image_url": 50,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Childhood Crushes",
+      "items": 45,
+      "with_image_url": 0,
+      "without_image_url": 45,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Fictional Villains",
+      "items": 55,
+      "with_image_url": 0,
+      "without_image_url": 55,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Cartoon Characters",
+      "items": 55,
+      "with_image_url": 0,
+      "without_image_url": 55,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Anime Characters",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "waifus",
+      "name": "Waifus",
+      "items": 40,
+      "with_image_url": 0,
+      "without_image_url": 40,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Dragon Ball Z Characters",
+      "items": 55,
+      "with_image_url": 0,
+      "without_image_url": 55,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Video Game Characters",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "gta-women",
+      "name": "GTA Women",
+      "items": 37,
+      "with_image_url": 0,
+      "without_image_url": 37,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Tekken Characters",
+      "items": 53,
+      "with_image_url": 0,
+      "without_image_url": 53,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "WWE Wrestlers",
+      "items": 52,
+      "with_image_url": 0,
+      "without_image_url": 52,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Famous Singers & Artists",
+      "items": 47,
+      "with_image_url": 0,
+      "without_image_url": 47,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "fast-food",
+      "name": "Fast Food",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "snacks",
+      "name": "Snacks",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Internet Memes",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "TikTok Brainrot",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Italian Brainrot",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "superpowers",
+      "name": "Superpowers",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "dream-garage",
+      "name": "Dream Garage",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "south-african-food",
+      "name": "South African Food",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "psl-legends",
+      "name": "PSL Legends",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "South African Slang",
+      "items": 35,
+      "with_image_url": 0,
+      "without_image_url": 35,
+      "verified": 0,
+      "coverage_pct": 0
+    }
+  ],
+  "notes": [
+    "Presence of image_url does not prove licence or correctness.",
+    "image_verified is set only by explicit enrichment / manual review.",
+    "Do not scrape DraftFor20 or other proprietary image databases."
+  ],
+  "coverage_pct": 0
+}

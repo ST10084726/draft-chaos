@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import {
   leaveRoom,
   removePlayer,
+  setAuctionPreferences,
   startLiveAuction,
   updateRoomSettings,
   joinRoom,
@@ -394,17 +395,34 @@ export function LobbyPage() {
             </button>
             {showAdvanced && (
               <div className="space-y-2 border-t border-white/10 px-4 pb-4 text-sm text-white/50">
-                <p>Live auction · $20 · 5 picks · 10s lots · 1 round · max 8</p>
+                <p>Live auction · $20 · 5 picks · 15s lots · 2 gives · bid-to-zero · max 8</p>
                 {isHost && (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={room.mystery_slice_enabled}
-                      disabled={busy}
-                      onChange={(e) => void onSetting({ mysterySliceEnabled: e.target.checked })}
-                    />
-                    Mystery Slice (wheel)
-                  </label>
+                  <>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(room.settings?.keep_reserve)}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setBusy(true);
+                          void setAuctionPreferences(room.id, { keepReserve: e.target.checked })
+                            .then(() => refresh())
+                            .catch((err) => setActionError(err instanceof Error ? err.message : 'UNKNOWN'))
+                            .finally(() => setBusy(false));
+                        }}
+                      />
+                      Keep a reserve (safer bidding)
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={room.mystery_slice_enabled}
+                        disabled={busy}
+                        onChange={(e) => void onSetting({ mysterySliceEnabled: e.target.checked })}
+                      />
+                      Mystery Slice (wheel)
+                    </label>
+                  </>
                 )}
                 {isHost && (
                   <label className="block text-xs">

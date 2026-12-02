@@ -14,7 +14,10 @@
     "catalog:validate": "node scripts/validate-catalog.mjs",
     "test:unit": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
-    "backend:check": "node --env-file=.env scripts/check-backend.mjs"
+    "backend:check": "node --env-file=.env scripts/check-backend.mjs",
+    "images:audit": "node --env-file=.env scripts/audit-category-images.mjs",
+    "images:enrich": "node --env-file=.env scripts/enrich-category-images.mjs",
+    "images:verify": "node --env-file=.env scripts/verify-category-images.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

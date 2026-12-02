@@ -56,3 +56,13 @@ export async function finalizeAuction(auctionId: string) {
   if (error) throw new Error(extractRpcError(error));
   return data as AuctionStatePayload;
 }
+
+export async function giveAuction(auctionId: string, targetRoomPlayerId?: string | null) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('give_auction', {
+    p_auction_id: auctionId,
+    p_target_room_player_id: targetRoomPlayerId ?? null,
+  });
+  if (error) throw new Error(extractRpcError(error));
+  return data as AuctionStatePayload;
+}

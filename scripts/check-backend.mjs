@@ -218,6 +218,16 @@ report.checks.rpc = {
     p_mode: 'random',
     p_category_slug: null,
   }),
+  give_auction: await probeRpc('give_auction', {
+    p_auction_id: '00000000-0000-0000-0000-000000000000',
+    p_target_room_player_id: null,
+  }),
+  set_auction_preferences: await probeRpc('set_auction_preferences', {
+    p_room_id: '00000000-0000-0000-0000-000000000000',
+    p_keep_reserve: false,
+    p_auction_seconds: 15,
+    p_gives_each: 2,
+  }),
 };
 
 // RLS: direct writes must fail
@@ -273,11 +283,14 @@ const auction =
   report.checks.tables.auction_bids?.ok &&
   report.checks.tables.auction_passes?.ok;
 const simplifyStart = Boolean(report.checks.rpc.start_live_auction?.exists);
+const v21 =
+  Boolean(report.checks.rpc.give_auction?.exists) &&
+  Boolean(report.checks.rpc.set_auction_preferences?.exists);
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
 
 report.ready_for_live_auction = Boolean(
-  anonOk && seeded && playable && m2 && m3 && m5 && auction && simplifyStart && realtimeOk && rlsOk,
+  anonOk && seeded && playable && m2 && m3 && m5 && auction && simplifyStart && v21 && realtimeOk && rlsOk,
 );
 report.ready_for_live_two_player = report.ready_for_live_auction;
 report.summary = {
@@ -290,6 +303,7 @@ report.summary = {
   m5,
   auction,
   simplifyStart,
+  v21,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -315,6 +329,11 @@ if (!auction) {
 if (!simplifyStart) {
   report.next_steps.push(
     'Apply simplify-start SQL: scripts/SETUP_SIMPLIFY_START.sql (or supabase/migrations/20261202090000_simplify_start_game.sql).',
+  );
+}
+if (!v21) {
+  report.next_steps.push(
+    'Apply V2.1 SQL: scripts/SETUP_V2_1_AUCTION_RULES.sql (or supabase/migrations/20261202150000_v21_auction_rules.sql).',
   );
 }
 if (!seeded || !playable) {

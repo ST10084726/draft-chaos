@@ -106,6 +106,21 @@ export async function removePlayer(roomId: string, targetUserId: string) {
   return data;
 }
 
+export async function setAuctionPreferences(
+  roomId: string,
+  patch: Partial<{ keepReserve: boolean; auctionSeconds: number; givesEach: number }>,
+) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('set_auction_preferences', {
+    p_room_id: roomId,
+    p_keep_reserve: patch.keepReserve ?? null,
+    p_auction_seconds: patch.auctionSeconds ?? null,
+    p_gives_each: patch.givesEach ?? null,
+  });
+  if (error) throw new Error(extractRpcError(error));
+  return data as { room: Room };
+}
+
 export async function updateRoomSettings(
   roomId: string,
   patch: Partial<{

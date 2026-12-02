@@ -358,6 +358,18 @@ export function mapRoomError(code: string): { title: string; hint: string } {
       return { title: 'Auction missing.', hint: 'Refresh — the next lot may already be live.' };
     case 'TIMER_NOT_EXPIRED':
       return { title: 'Clock still ticking.', hint: 'Bids stay open until the timer hits zero.' };
+    case 'NO_GIVES_LEFT':
+      return { title: 'No give-aways left.', hint: 'You get two per round by default.' };
+    case 'NOT_OPENER':
+      return { title: 'Not your open.', hint: 'Only the current opener can Give before a bid.' };
+    case 'GIVE_AFTER_BID':
+      return { title: 'Bidding already started.', hint: 'Give is only available before the first bid.' };
+    case 'NO_SELF_GIVE':
+      return { title: 'Cannot gift yourself.', hint: 'Pick another player with an open slot.' };
+    case 'NO_GIVE_TARGET':
+      return { title: 'Nobody left to gift.', hint: 'Everyone else already has five picks.' };
+    case 'INVALID_GIVE_TARGET':
+      return { title: 'That player cannot receive this.', hint: 'They may already have a full lineup.' };
     case 'DRAFT_NOT_READY':
       return { title: 'Draft decks not dealt yet.', hint: 'Apply the Milestone 4 SQL migration and re-enter drafting.' };
     case 'REACTION_RATE_LIMIT':
@@ -435,6 +447,12 @@ export function extractRpcError(err: unknown): string {
     'AUCTION_CLOSED',
     'AUCTION_NOT_FOUND',
     'AUCTION_ALREADY_OPEN',
+    'NO_GIVES_LEFT',
+    'NOT_OPENER',
+    'GIVE_AFTER_BID',
+    'NO_SELF_GIVE',
+    'NO_GIVE_TARGET',
+    'INVALID_GIVE_TARGET',
     'REACTION_RATE_LIMIT',
     'INVALID_REACTION',
     'REVEAL_NOT_READY',
@@ -544,11 +562,14 @@ export interface AuctionView {
   starting_price: number;
   current_bid: number | null;
   next_bid: number | null;
+  opens_at?: string;
   ends_at: string;
   extended: boolean;
   highest_bidder_id: string | null;
   highest_bidder_name?: string | null;
   highest_bidder_avatar?: string | null;
+  opener_room_player_id?: string | null;
+  allocation_kind?: 'purchased' | 'forced' | 'gifted' | null;
   passed_ids: string[];
   item: AuctionItemView | null;
 }
@@ -559,9 +580,17 @@ export interface AuctionPlayerStrip {
   avatar: string;
   budget_remaining: number;
   picks_count: number;
+  gives_remaining?: number;
   is_self: boolean;
   is_spectator: boolean;
   is_connected: boolean;
+  is_opener?: boolean;
+}
+
+export interface AuctionGiveTarget {
+  room_player_id: string;
+  display_name: string;
+  avatar: string;
 }
 
 export interface AuctionStatePayload {
@@ -579,14 +608,26 @@ export interface AuctionStatePayload {
   me: {
     budget_remaining: number;
     picks_count: number;
+    gives_remaining?: number;
     draft_status: string;
     picks: DraftPickView[];
     is_spectator: boolean;
     has_passed: boolean;
     is_leading: boolean;
+    is_opener?: boolean;
     can_bid: boolean;
     can_pass: boolean;
+    can_give?: boolean;
+  };
+  give_targets?: AuctionGiveTarget[];
+  last_outcome?: {
+    kind?: string;
+    item_name?: string;
+    price?: number;
+    room_player_id?: string;
+    at?: string;
   };
   players: AuctionPlayerStrip[];
   server_time: string;
+  keep_reserve?: boolean;
 }
