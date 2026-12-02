@@ -370,6 +370,10 @@ export function mapRoomError(code: string): { title: string; hint: string } {
       return { title: 'Nobody left to gift.', hint: 'Everyone else already has five picks.' };
     case 'INVALID_GIVE_TARGET':
       return { title: 'That player cannot receive this.', hint: 'They may already have a full lineup.' };
+    case 'ALREADY_LEADING':
+      return { title: "You're already winning.", hint: 'You cannot raise your own bid. Wait for someone else or the clock.' };
+    case 'GIVE_DISABLED':
+      return { title: 'Give is disabled.', hint: 'Arena V2.2 uses Bid and Pass only.' };
     case 'DRAFT_NOT_READY':
       return { title: 'Draft decks not dealt yet.', hint: 'Apply the Milestone 4 SQL migration and re-enter drafting.' };
     case 'REACTION_RATE_LIMIT':
@@ -453,6 +457,8 @@ export function extractRpcError(err: unknown): string {
     'NO_SELF_GIVE',
     'NO_GIVE_TARGET',
     'INVALID_GIVE_TARGET',
+    'ALREADY_LEADING',
+    'GIVE_DISABLED',
     'REACTION_RATE_LIMIT',
     'INVALID_REACTION',
     'REVEAL_NOT_READY',
@@ -587,10 +593,24 @@ export interface AuctionPlayerStrip {
   is_opener?: boolean;
 }
 
-export interface AuctionGiveTarget {
+export interface AuctionSquadPick {
+  slot_index: number;
+  item_name: string;
+  price_paid: number;
+  allocation_kind?: 'purchased' | 'forced' | 'gifted' | null;
+  image_url?: string | null;
+  category_item_id?: string;
+}
+
+export interface AuctionSquadView {
   room_player_id: string;
   display_name: string;
   avatar: string;
+  budget_remaining: number;
+  picks_count: number;
+  is_self: boolean;
+  squad_locked: boolean;
+  picks: AuctionSquadPick[];
 }
 
 export interface AuctionStatePayload {
@@ -608,7 +628,6 @@ export interface AuctionStatePayload {
   me: {
     budget_remaining: number;
     picks_count: number;
-    gives_remaining?: number;
     draft_status: string;
     picks: DraftPickView[];
     is_spectator: boolean;
@@ -619,7 +638,8 @@ export interface AuctionStatePayload {
     can_pass: boolean;
     can_give?: boolean;
   };
-  give_targets?: AuctionGiveTarget[];
+  squads?: AuctionSquadView[];
+  give_targets?: unknown[];
   last_outcome?: {
     kind?: string;
     item_name?: string;
@@ -630,4 +650,5 @@ export interface AuctionStatePayload {
   players: AuctionPlayerStrip[];
   server_time: string;
   keep_reserve?: boolean;
+  arena_version?: string;
 }

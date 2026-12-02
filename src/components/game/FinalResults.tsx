@@ -59,8 +59,8 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
         <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-lime-400/40 bg-lime-400/15 text-lime-300 animate-trophy-bounce">
           <Trophy className="h-8 w-8" />
         </div>
-        <p className="font-display text-3xl uppercase text-lime-300 sm:text-5xl">Final Results</p>
-        <p className="mt-2 text-sm text-white/60">Session complete. Aura has been redistributed unfairly.</p>
+        <p className="font-display text-3xl uppercase text-lime-300 sm:text-5xl">Final Showdown</p>
+        <p className="mt-2 text-sm text-white/60">Everyone&apos;s squads are locked. Vote decided the winner — not leftover cash.</p>
       </div>
 
       {podium.length > 0 && (
@@ -157,7 +157,7 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
               }}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
-              Play again
+              Run It Back
             </button>
             <button
               type="button"
@@ -169,7 +169,7 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
               }}
             >
               <Home className="h-4 w-4" />
-              Return to lobby
+              Return to Lobby
             </button>
           </>
         ) : (

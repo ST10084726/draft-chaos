@@ -5,7 +5,6 @@ import { estimateClockOffsetMs, remainingMs, shouldAcceptAuctionState } from '@/
 import {
   finalizeAuction,
   getAuctionState,
-  giveAuction,
   placeAuctionBid,
   passAuction,
 } from '@/lib/auctionApi';
@@ -192,29 +191,6 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     }
   }, [applyState, refresh]);
 
-  const give = useCallback(
-    async (targetId?: string | null) => {
-      const auction = stateRef.current?.auction;
-      if (!auction || auction.status !== 'open' || pendingRef.current) return;
-      pendingRef.current = true;
-      setPending(true);
-      setError(null);
-      try {
-        const next = await giveAuction(auction.id, targetId);
-        return applyState(next);
-      } catch (err) {
-        const code = err instanceof Error ? err.message : 'UNKNOWN';
-        setError(code);
-        await refresh().catch(() => undefined);
-        throw err;
-      } finally {
-        pendingRef.current = false;
-        setPending(false);
-      }
-    },
-    [applyState, refresh],
-  );
-
   return {
     state,
     clockOffsetMs,
@@ -224,6 +200,5 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     refresh,
     bid,
     pass,
-    give,
   };
 }

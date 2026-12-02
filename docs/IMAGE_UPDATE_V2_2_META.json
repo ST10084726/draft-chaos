@@ -1,0 +1,929 @@
+{
+  "generated_at": "2026-12-02T13:51:47.119Z",
+  "attempted": 1194,
+  "matched": 443,
+  "miss_count": 751,
+  "coverage_prepared_pct": 37.1,
+  "db_with_url_before_apply": 0,
+  "note": "Prepared SQL only. Live DB image_url coverage remains 0 until applied.",
+  "by_category": {
+    "premier-league-players": {
+      "attempted": 35,
+      "matched": 31
+    },
+    "greatest-footballers": {
+      "attempted": 35,
+      "matched": 24
+    },
+    "male-celebrities": {
+      "attempted": 40,
+      "matched": 38
+    },
+    "female-celebrities": {
+      "attempted": 40,
+      "matched": 38
+    },
+    "wwe-wrestlers": {
+      "attempted": 52,
+      "matched": 28
+    },
+    "singers-artists": {
+      "attempted": 47,
+      "matched": 38
+    },
+    "anime-characters": {
+      "attempted": 35,
+      "matched": 7
+    },
+    "waifus": {
+      "attempted": 40,
+      "matched": 23
+    },
+    "dragon-ball-z-characters": {
+      "attempted": 55,
+      "matched": 4
+    },
+    "tekken-characters": {
+      "attempted": 53,
+      "matched": 12
+    },
+    "gta-women": {
+      "attempted": 37,
+      "matched": 2
+    },
+    "marvel-villains": {
+      "attempted": 45,
+      "matched": 15
+    },
+    "disney-characters": {
+      "attempted": 55,
+      "matched": 19
+    },
+    "cartoon-characters": {
+      "attempted": 55,
+      "matched": 12
+    },
+    "fictional-villains": {
+      "attempted": 55,
+      "matched": 17
+    },
+    "tiktok-brainrot": {
+      "attempted": 35,
+      "matched": 1
+    },
+    "italian-brainrot": {
+      "attempted": 35,
+      "matched": 1
+    },
+    "barclays-legends": {
+      "attempted": 35,
+      "matched": 16
+    },
+    "childhood-crushes": {
+      "attempted": 45,
+      "matched": 19
+    },
+    "disney-shows": {
+      "attempted": 50,
+      "matched": 23
+    },
+    "dream-garage": {
+      "attempted": 35,
+      "matched": 16
+    },
+    "fast-food": {
+      "attempted": 35,
+      "matched": 9
+    },
+    "internet-memes": {
+      "attempted": 35,
+      "matched": 6
+    },
+    "psl-legends": {
+      "attempted": 35,
+      "matched": 11
+    },
+    "snacks": {
+      "attempted": 35,
+      "matched": 5
+    },
+    "south-african-food": {
+      "attempted": 35,
+      "matched": 11
+    },
+    "south-african-slang": {
+      "attempted": 35,
+      "matched": 1
+    },
+    "superpowers": {
+      "attempted": 35,
+      "matched": 4
+    },
+    "video-game-characters": {
+      "attempted": 35,
+      "matched": 12
+    }
+  },
+  "misses": [
+    {
+      "slug": "premier-league-players",
+      "name": "Anthony Gordon"
+    },
+    {
+      "slug": "premier-league-players",
+      "name": "Chris Wood"
+    },
+    {
+      "slug": "premier-league-players",
+      "name": "Daniel Muñoz"
+    },
+    {
+      "slug": "premier-league-players",
+      "name": "Declan Rice"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "George Best"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Gianluigi Buffon"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Johan Cruyff"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Kaká"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Lionel Messi"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Marco van Basten"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Rivaldo"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Ronaldo Nazário"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Thierry Henry"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Xavi"
+    },
+    {
+      "slug": "greatest-footballers",
+      "name": "Zinedine Zidane"
+    },
+    {
+      "slug": "male-celebrities",
+      "name": "Chris Evans"
+    },
+    {
+      "slug": "male-celebrities",
+      "name": "Ryan Gosling"
+    },
+    {
+      "slug": "female-celebrities",
+      "name": "Aubrey Plaza"
+    },
+    {
+      "slug": "female-celebrities",
+      "name": "Emma Watson"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Batista"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Bayley"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Bianca Belair"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Booker T"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Bret Hart"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Brock Lesnar"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Bruno Sammartino"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Chris Jericho"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Cody Rhodes"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Daniel Bryan"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Edge"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Finn Bálor"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Goldberg"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Gunther"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Jeff Hardy"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Jey Uso"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Jimmy Uso"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Kane"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Lita"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Rhea Ripley"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Sami Zayn"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "The Rock"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Triple H"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Trish Stratus"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "A$AP Rocky"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "AKA"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Bruno Mars"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Burna Boy"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "DJ Maphorisa"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Drake"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Kabza De Small"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Nasty C"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Wizkid"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Ainz Ooal Gown"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Alucard (Hellsing)"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Anos Voldigoad"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Broly"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Edward Elric"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Eren Yeager"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Gojo Satoru"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Gon Freecss"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Guts"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Ichigo Kurosaki"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Jiren"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Kaguya Otsutsuki"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Kaneki"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Killua Zoldyck"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Levi Ackerman"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Light Yagami"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Luffy"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Madara Uchiha"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Rengoku"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Ryomen Sukuna"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Saitama"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Sasuke Uchiha"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Senku Ishigami"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Tanjiro Kamado"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Thorfinn"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Vegeta"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Whis"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Zoro"
+    },
+    {
+      "slug": "waifus",
+      "name": "Aerith Gainsborough"
+    },
+    {
+      "slug": "waifus",
+      "name": "Android 18"
+    },
+    {
+      "slug": "waifus",
+      "name": "Android 21"
+    },
+    {
+      "slug": "waifus",
+      "name": "Chi-Chi"
+    },
+    {
+      "slug": "waifus",
+      "name": "Chun-Li"
+    },
+    {
+      "slug": "waifus",
+      "name": "Ciri"
+    },
+    {
+      "slug": "waifus",
+      "name": "Elizabeth (BioShock)"
+    },
+    {
+      "slug": "waifus",
+      "name": "Faye Valentine"
+    },
+    {
+      "slug": "waifus",
+      "name": "Himeno"
+    },
+    {
+      "slug": "waifus",
+      "name": "Juri Han"
+    },
+    {
+      "slug": "waifus",
+      "name": "Konan"
+    },
+    {
+      "slug": "waifus",
+      "name": "Lucy Heartfilia"
+    },
+    {
+      "slug": "waifus",
+      "name": "Mei Terumi"
+    },
+    {
+      "slug": "waifus",
+      "name": "Mileena"
+    },
+    {
+      "slug": "waifus",
+      "name": "Nami"
+    },
+    {
+      "slug": "waifus",
+      "name": "Power"
+    },
+    {
+      "slug": "waifus",
+      "name": "Yoruichi Shihouin"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Android 16"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Android 18"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Bardock"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Broly"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Captain Ginyu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Cell"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Chi-Chi"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Chiaotzu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Cooler"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Dabura"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Dende"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Dodoria"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Dr. Gero"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Final Form Frieza"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Frieza"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Future Trunks"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Garlic Jr."
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Gogeta"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Gohan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Goten"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Gotenks"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Grandpa Gohan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Kid Buu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Kid Trunks"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "King Kai"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Korin"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Krillin"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Majin Buu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Majin Vegeta"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Master Roshi"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Mr. Popo"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Mr. Satan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Nail"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Nappa"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Oolong"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Perfect Cell"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Piccolo"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Pikkon"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Raditz"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Recoome"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Buu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Saiyan 2 Gohan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Saiyan 3 Goku"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Saiyan Goku"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Supreme Kai"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Tien"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Vegeta"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Vegito"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Yajirobe"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Yamcha"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Zarbon"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Alisa Bosconovitch"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Anna Williams"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Armor King"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Asuka Kazama"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Azucena Ortiz"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Baek Doo San"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Bob"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Bryan Fury"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Heihachi Mishima"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Hwoarang"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Jin Kazama"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Josie Rizal"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Julia Chang"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Katarina Alves"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Kazumi Mishima"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Kazuya Mishima"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Kuma"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lars Alexandersson"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lee Chaolan"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lei Wulong"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Leroy Smith"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lidia Sobieska"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lili"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Ling Xiaoyu"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Lucky Chloe"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Marshall Law"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Michelle Chang"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Miguel Caballero Rojo"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Mokujin"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Nina Williams"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Ogre"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Paul Phoenix"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Reina"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Roger Jr."
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Sergei Dragunov"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Shaheen"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Steve Fox"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Victor Chevalier"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Wang Jinrei"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Yoshimitsu"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Zafina"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Amanda De Santa"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Ashley Butler"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Asuka Kasen"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Barbara Schternvart"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Carmen Ortiz"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Catalina"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Cheryl"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Denise Robinson"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Elizabeta Torres"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Franca Forelli"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Georgina Cheng"
+    }
+  ]
+}

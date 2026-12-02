@@ -214,6 +214,23 @@ export function LobbyPage() {
 
   const actionFriendly = actionError ? mapRoomError(actionError) : null;
   const inGame = room.status !== 'lobby';
+  const inArena = room.status === 'auctioning' || room.status === 'drafting';
+
+  if (inGame) {
+    return (
+      <div className={`mx-auto w-full animate-slide-up ${inArena ? 'max-w-7xl px-2 py-3 sm:px-4' : 'max-w-3xl px-4 py-6'}`}>
+        <GamePhaseRouter
+          room={room}
+          players={players}
+          me={me}
+          isHost={isHost}
+          onRoomRefresh={async () => {
+            await refresh();
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 animate-slide-up">
@@ -237,30 +254,7 @@ export function LobbyPage() {
         </div>
       </div>
 
-      {inGame && (
-        <div className="mt-6">
-          <GamePhaseRouter
-            room={room}
-            players={players}
-            me={me}
-            isHost={isHost}
-            onRoomRefresh={async () => {
-              await refresh();
-            }}
-          />
-          <button
-            type="button"
-            className="btn-secondary mt-4 w-full !text-danger-400"
-            disabled={busy}
-            onClick={() => void onLeave()}
-          >
-            <LogOut className="h-4 w-4" /> Leave
-          </button>
-        </div>
-      )}
-
-      {!inGame && (
-        <div className="mt-6 space-y-4">
+      <div className="mt-6 space-y-4">
           <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xs uppercase text-white/50">Players</h2>
@@ -395,7 +389,7 @@ export function LobbyPage() {
             </button>
             {showAdvanced && (
               <div className="space-y-2 border-t border-white/10 px-4 pb-4 text-sm text-white/50">
-                <p>Live auction · $20 · 5 picks · 15s lots · 2 gives · bid-to-zero · max 8</p>
+                <p>The Arena · $20 · 5 squad slots · 15s Live Picks · bid-to-zero · max 8</p>
                 {isHost && (
                   <>
                     <label className="flex items-center gap-2">
@@ -481,8 +475,7 @@ export function LobbyPage() {
           >
             <LogOut className="h-4 w-4" /> Leave
           </button>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

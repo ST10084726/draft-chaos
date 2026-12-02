@@ -286,6 +286,12 @@ const simplifyStart = Boolean(report.checks.rpc.start_live_auction?.exists);
 const v21 =
   Boolean(report.checks.rpc.give_auction?.exists) &&
   Boolean(report.checks.rpc.set_auction_preferences?.exists);
+const giveMsg = String(report.checks.rpc.give_auction?.msg ?? '');
+const v22 = /GIVE_DISABLED/i.test(giveMsg);
+report.checks.arena_v22 = {
+  give_disabled: v22,
+  msg: giveMsg.slice(0, 120) || null,
+};
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
 
@@ -293,6 +299,7 @@ report.ready_for_live_auction = Boolean(
   anonOk && seeded && playable && m2 && m3 && m5 && auction && simplifyStart && v21 && realtimeOk && rlsOk,
 );
 report.ready_for_live_two_player = report.ready_for_live_auction;
+report.ready_for_arena_v22 = Boolean(report.ready_for_live_auction && v22);
 report.summary = {
   anonOk,
   seeded,
@@ -304,6 +311,7 @@ report.summary = {
   auction,
   simplifyStart,
   v21,
+  v22,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -334,6 +342,11 @@ if (!simplifyStart) {
 if (!v21) {
   report.next_steps.push(
     'Apply V2.1 SQL: scripts/SETUP_V2_1_AUCTION_RULES.sql (or supabase/migrations/20261202150000_v21_auction_rules.sql).',
+  );
+}
+if (!v22) {
+  report.next_steps.push(
+    'Apply Arena V2.2 SQL: scripts/SETUP_ARENA_V2_2.sql then scripts/UPDATE_CATEGORY_IMAGES_V2_2.sql. Production merge waits on this.',
   );
 }
 if (!seeded || !playable) {
