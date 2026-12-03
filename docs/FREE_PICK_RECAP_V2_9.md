@@ -30,6 +30,13 @@ Historical anomalies: `select public.audit_free_pick_price_anomalies();` (read-o
 - Formats: landscape 1920×1080, square 1080×1080, story 1080×1920.
 - Read-only link: `/recap/:token` via `game_recap_shares` (no room/bid access).
 
+## Git / preview (waiting on SQL)
+
+- Branch: `feature/free-pick-recap-v2.9` @ `9cc73bb`
+- Rollback tag: `rollback-pre-free-pick-v29`
+- Preview: https://project-m89st0l13-syuren187-4330.vercel.app
+- Do not merge/deploy production until `SETUP_FREE_PICK_AND_RECAP_V2_9.sql` is applied.
+
 ## Rollback
 
 Git tag: `rollback-pre-free-pick-v29`
