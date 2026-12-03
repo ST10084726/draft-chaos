@@ -11,7 +11,14 @@ export type MemeTrigger =
   | 'round_tie'
   | 'session_win'
   | 'wheel_spin'
-  | 'wheel_done';
+  | 'wheel_done'
+  | 'absolute_steal'
+  | 'bidding_war'
+  | 'free_real_estate'
+  | 'nobody_wanted'
+  | 'squad_locked'
+  | 'generational_fumble'
+  | 'financially_finished';
 
 const BANK: Record<MemeTrigger, readonly string[]> = {
   expensive_buy: [
@@ -79,6 +86,13 @@ const BANK: Record<MemeTrigger, readonly string[]> = {
     'ABSOLUTE CINEMA.',
     'LET THE WHEEL COOK.',
   ],
+  absolute_steal: ['ABSOLUTE STEAL', 'W SNIPING.', 'STEAL OF THE CENTURY.'],
+  bidding_war: ['BIDDING WAR', 'THEY ARE COOKING EACH OTHER.', 'ABSOLUTE CINEMA.'],
+  free_real_estate: ['FREE REAL ESTATE', 'ZERO DOLLARS. MAX AURA.', 'COMPLIMENTARY CHAOS.'],
+  nobody_wanted: ['NOBODY WANTED THAT', 'SKIPPED INTO THE VOID.', 'THE ROOM SAID NAH.'],
+  squad_locked: ['SQUAD LOCKED', '5/5 COMPLETE.', 'LINEUP LOCKED. AURA SECURED.'],
+  generational_fumble: ['GENERATIONAL FUMBLE', 'CERTIFIED FRAUD.', 'NEGATIVE AURA.'],
+  financially_finished: ['FINANCIALLY FINISHED', 'BRO IS COOKED.', 'THE BANK ACCOUNT IS COOKED.'],
 };
 
 const recent: string[] = [];
@@ -131,4 +145,31 @@ export function memeAfterSkip(skipStreak: number, budgetRemaining: number): stri
   if (skipStreak >= 3) return memeFor('multi_skip');
   if (budgetRemaining <= 4) return memeFor('low_budget');
   return null;
+}
+
+export function memeForAuctionEvent(
+  event:
+    | 'sold_steal'
+    | 'bidding_war'
+    | 'free_pick'
+    | 'item_skipped'
+    | 'squad_locked'
+    | 'budget_zero',
+): string | null {
+  switch (event) {
+    case 'sold_steal':
+      return memeFor('absolute_steal');
+    case 'bidding_war':
+      return memeFor('bidding_war');
+    case 'free_pick':
+      return memeFor('free_real_estate');
+    case 'item_skipped':
+      return memeFor('nobody_wanted');
+    case 'squad_locked':
+      return memeFor('squad_locked');
+    case 'budget_zero':
+      return memeFor('financially_finished');
+    default:
+      return null;
+  }
 }

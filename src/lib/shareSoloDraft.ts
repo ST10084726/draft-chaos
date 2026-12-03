@@ -84,7 +84,7 @@ export async function renderSoloDraftCard(options: {
     ctx.fillText(`${pick.slot_index + 1}. ${pick.item_name}`, 100, y + 48);
     ctx.fillStyle = '#B8F02A';
     ctx.font = '800 30px "Archivo Black", system-ui, sans-serif';
-    ctx.fillText(`$${pick.price_paid}`, 100, y + 90);
+    ctx.fillText(pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`, 100, y + 90);
     if (pick.is_auto_filled) {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.font = '600 22px "Space Grotesk", system-ui, sans-serif';

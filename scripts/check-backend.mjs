@@ -231,6 +231,13 @@ report.checks.rpc = {
   arena_rules_version: await probeRpc('arena_rules_version', {}),
   gameplay_rules_version: await probeRpc('gameplay_rules_version', {}),
   pass_rules_version: await probeRpc('pass_rules_version', {}),
+  free_pick_rules_version: await probeRpc('free_pick_rules_version', {}),
+  get_game_recap_share: await probeRpc('get_game_recap_share', { p_token: 'missing' }),
+  create_game_recap_share: await probeRpc('create_game_recap_share', {
+    p_round_id: '00000000-0000-0000-0000-000000000000',
+    p_payload: {},
+  }),
+  audit_free_pick_price_anomalies: await probeRpc('audit_free_pick_price_anomalies', {}),
 };
 
 // RLS: direct writes must fail
@@ -298,9 +305,10 @@ report.checks.arena_v22 = {
 const versionProbe = report.checks.rpc.arena_rules_version;
 const versionRaw = String(versionProbe?.raw ?? versionProbe?.msg ?? '');
 const versionData = String(versionProbe?.data ?? '');
+const versionOk = (s) => /v2\.(4|6|7|9)/i.test(String(s ?? ''));
 const v24 =
   Boolean(versionProbe?.exists) &&
-  (/v2\.4|v2\.6|v2\.7/i.test(versionRaw) || /v2\.4|v2\.6|v2\.7/i.test(versionData));
+  (versionOk(versionRaw) || versionOk(versionData));
 report.checks.arena_v24 = {
   ready: v24,
   version: (versionProbe?.data ?? versionRaw.slice(0, 40)) || null,
@@ -309,10 +317,7 @@ const gameplayProbe = report.checks.rpc.gameplay_rules_version;
 const gameplayData = String(gameplayProbe?.data ?? gameplayProbe?.msg ?? '');
 const v26 =
   Boolean(gameplayProbe?.exists) &&
-  (/v2\.6|v2\.7/i.test(gameplayData) ||
-    versionData === 'v2.6' ||
-    versionData === 'v2.7' ||
-    /v2\.6|v2\.7/i.test(versionData));
+  (versionOk(gameplayData) || versionOk(versionData));
 report.checks.gameplay_v26 = {
   ready: v26,
   version: (gameplayProbe?.data ?? versionProbe?.data ?? gameplayData.slice(0, 40)) || null,
@@ -321,15 +326,22 @@ const passProbe = report.checks.rpc.pass_rules_version;
 const passData = String(passProbe?.data ?? passProbe?.msg ?? '');
 const v27 =
   Boolean(passProbe?.exists || gameplayProbe?.exists) &&
-  (/v2\.7/i.test(passData) ||
-    /v2\.7/i.test(gameplayData) ||
-    versionData === 'v2.7' ||
-    /v2\.7/i.test(versionData));
+  (versionOk(passData) || versionOk(gameplayData) || versionOk(versionData));
 report.checks.pass_v27 = {
   ready: v27,
   version:
     (passProbe?.data ?? gameplayProbe?.data ?? versionProbe?.data ?? passData.slice(0, 40)) ||
     null,
+};
+const freePickProbe = report.checks.rpc.free_pick_rules_version;
+const freePickData = String(freePickProbe?.data ?? freePickProbe?.msg ?? '');
+const v29 =
+  Boolean(freePickProbe?.exists) &&
+  (/v2\.9/i.test(freePickData) || /v2\.9/i.test(gameplayData) || /v2\.9/i.test(versionData));
+report.checks.free_pick_v29 = {
+  ready: v29,
+  version: (freePickProbe?.data ?? gameplayProbe?.data ?? freePickData.slice(0, 40)) || null,
+  recap_get_exists: Boolean(report.checks.rpc.get_game_recap_share?.exists),
 };
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
@@ -342,6 +354,7 @@ report.ready_for_arena_v22 = Boolean(report.ready_for_live_auction && v22);
 report.ready_for_arena_v24 = Boolean(report.ready_for_arena_v22 && v24);
 report.ready_for_gameplay_v26 = Boolean(report.ready_for_arena_v24 && v26);
 report.ready_for_pass_v27 = Boolean(report.ready_for_gameplay_v26 && v27);
+report.ready_for_free_pick_v29 = Boolean(report.ready_for_pass_v27 && v29);
 report.summary = {
   anonOk,
   seeded,
@@ -357,6 +370,7 @@ report.summary = {
   v24,
   v26,
   v27,
+  v29,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,

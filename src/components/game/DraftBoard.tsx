@@ -446,7 +446,9 @@ function DraftSlots({
               <p className={`text-center font-semibold leading-tight ${compact ? 'text-[10px]' : 'text-xs'}`}>
                 {slot.item_name}
               </p>
-              <p className="mt-1 text-[10px] text-lime-300">${slot.price_paid}</p>
+              <p className="mt-1 text-[10px] text-lime-300">
+                {slot.price_paid === 0 ? 'FREE' : `$${slot.price_paid}`}
+              </p>
             </>
           ) : (
             <span className="text-white/25">{compact ? i + 1 : `Slot ${i + 1}`}</span>

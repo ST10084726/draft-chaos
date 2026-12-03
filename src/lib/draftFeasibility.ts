@@ -106,9 +106,9 @@ export function autoFillPicks(options: {
   const picks: DraftCard[] = [];
   let index = options.index;
   let picksCount = options.picksCount;
-  let budget = options.budget;
   const ownedNames = new Set(options.ownedNames);
   const ownedFamilies = new Set(options.ownedFamilies);
+  void options.budget; // autofill never spends budget (V2.9)
 
   while (picksCount < 5) {
     const remaining = options.deck.slice(index);
@@ -117,19 +117,16 @@ export function autoFillPicks(options: {
       .filter((c) => !c.family || !ownedFamilies.has(c.family))
       .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
 
-    // Prefer affordable paid picks; otherwise take a free ($0) allocation.
-    const paid = eligible.find((c) => c.price <= budget) ?? null;
-    const source = paid ?? eligible[0] ?? null;
+    // V2.9: automatic squad completion is always FREE ($0). Catalog price is never charged.
+    const source = eligible[0] ?? null;
     if (!source) break;
 
-    const paidPrice = paid ? source.price : 0;
-    const chosen: DraftCard = paid ? source : { ...source, price: 0 };
+    const chosen: DraftCard = { ...source, price: 0 };
     const afterIdx = options.deck.findIndex((c, i) => i >= index && c.key === source.key) + 1;
     index = afterIdx > 0 ? afterIdx : index + 1;
 
     picks.push(chosen);
     picksCount += 1;
-    budget = Math.max(0, budget - paidPrice);
     ownedNames.add(source.name);
     if (source.family) ownedFamilies.add(source.family);
   }

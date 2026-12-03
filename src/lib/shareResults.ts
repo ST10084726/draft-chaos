@@ -96,7 +96,11 @@ export async function renderResultsCard(state: PostDraftState): Promise<Blob> {
     winnerLineup.picks.forEach((pick) => {
       ctx.fillStyle = '#F7FFE6';
       ctx.font = '600 28px "Space Grotesk", system-ui, sans-serif';
-      ctx.fillText(`• ${pick.item_name} ($${pick.price_paid})`, 100, y);
+      ctx.fillText(
+        `• ${pick.item_name} (${pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`})`,
+        100,
+        y,
+      );
       y += 42;
     });
   }

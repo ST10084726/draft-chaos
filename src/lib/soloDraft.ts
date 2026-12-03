@@ -252,26 +252,25 @@ export function soloAutofill(state: SoloDraftState, timedOut: boolean): SoloDraf
     ownedNames,
     ownedFamilies,
   });
-  let budget = state.budget;
   const picks = [...state.picks];
   for (const card of filled) {
     if (picks.length >= SOLO_PICKS) break;
     picks.push({
       slot_index: picks.length,
       item_name: card.name,
-      price_paid: card.price,
+      // V2.9: automatic completion never charges catalog/auction price.
+      price_paid: 0,
       is_auto_filled: true,
       meme_tag: card.meme_tag,
       description: card.description,
       image_url: card.image_url,
       key: card.key,
     });
-    budget -= card.price;
   }
   return maybeComplete({
     ...state,
     picks,
-    budget: Math.max(0, budget),
+    budget: state.budget,
     index: state.deck.length,
     timedOut: timedOut || state.timedOut,
   });

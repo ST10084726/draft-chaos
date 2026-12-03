@@ -446,7 +446,9 @@ export function SoloPage() {
                   {pick ? (
                     <>
                       <p className="line-clamp-2 text-center text-[10px] font-semibold">{pick.item_name}</p>
-                      <p className="text-[10px] text-lime-300">${pick.price_paid}</p>
+                      <p className="text-[10px] text-lime-300">
+                        {pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`}
+                      </p>
                     </>
                   ) : (
                     <span className="text-white/25">{i + 1}</span>
@@ -568,7 +570,9 @@ export function SoloPage() {
                       {pick.is_auto_filled ? 'Auto-filled' : 'Manual'} · {pick.meme_tag}
                     </p>
                   </div>
-                  <span className="font-display text-lime-300">${pick.price_paid}</span>
+                  <span className="font-display text-lime-300">
+                    {pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`}
+                  </span>
                 </li>
               ))}
             </ul>

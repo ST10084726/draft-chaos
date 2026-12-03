@@ -7,6 +7,7 @@ import { CreateRoomPage } from '@/pages/CreateRoomPage';
 import { JoinRoomPage } from '@/pages/JoinRoomPage';
 import { LobbyPage } from '@/pages/LobbyPage';
 import { SoloPage } from '@/pages/SoloPage';
+import { RecapPage } from '@/pages/RecapPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { ImageAuditPage } from '@/pages/dev/ImageAuditPage';
 
@@ -28,6 +29,7 @@ function App() {
           <Route path="/join" element={<JoinRoomPage />} />
           <Route path="/join/:code" element={<JoinRoomPage />} />
           <Route path="/room/:code" element={<LobbyPage />} />
+          <Route path="/recap/:token" element={<RecapPage />} />
           {import.meta.env.DEV ? (
             <Route path="/dev/image-audit" element={<ImageAuditPage />} />
           ) : null}

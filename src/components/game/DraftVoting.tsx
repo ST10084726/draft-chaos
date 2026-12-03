@@ -120,7 +120,9 @@ export function DraftVoting({ state, isHost, busy, onVote, onFinalize }: Props) 
                     <p className="line-clamp-2 w-full text-center text-[9px] leading-tight text-white/65">
                       {pick.item_name}
                     </p>
-                    <p className="text-[9px] text-[#B9F52C]">${pick.price_paid}</p>
+                    <p className="text-[9px] text-[#B9F52C]">
+                      {pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`}
+                    </p>
                   </div>
                 ))}
               </div>

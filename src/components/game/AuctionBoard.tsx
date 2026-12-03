@@ -6,9 +6,14 @@ import { CountdownRing } from '@/components/game/CountdownRing';
 import { PassShields } from '@/components/game/PassShields';
 import { useAuctionState } from '@/hooks/useAuctionState';
 import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
+import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
 import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
+import { memeForAuctionEvent } from '@/lib/memeReactions';
+import { ARENA_REACTIONS } from '@/lib/reactions';
+import { postDraftReaction } from '@/lib/draftApi';
+import { MemeToast } from '@/components/game/MemeToast';
 import { playSfx, unlockAudio } from '@/lib/sfx';
 import { leaveRoom } from '@/lib/roomsApi';
 import { useNavigate } from 'react-router-dom';
@@ -27,8 +32,7 @@ const STARTING_BUDGET = 20;
 const SQUAD_SIZE = 5;
 
 function priceLabel(price: number, kind?: string | null) {
-  if (price === 0 || kind === 'forced' || kind === 'gifted') return 'FREE';
-  return `$${price}`;
+  return formatAcquisitionPrice(price, kind);
 }
 
 function SquadPanel({
@@ -158,16 +162,20 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     round.status === 'auctioning' || room.status === 'auctioning',
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [meme, setMeme] = useState<string | null>(null);
+  const [biddingWar, setBiddingWar] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [pricePulse, setPricePulse] = useState(false);
   const [highlightPickId, setHighlightPickId] = useState<string | null>(null);
   const [itemEnterKey, setItemEnterKey] = useState(0);
   const [soldFlash, setSoldFlash] = useState(false);
+  const [reactBusy, setReactBusy] = useState(false);
   const lastPrice = useRef<number | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
   const lastResolution = useRef<string | null>(null);
   const lastItemId = useRef<string | null>(null);
+  const bidderHistory = useRef<string[]>([]);
   const actionLock = useRef(false);
 
   const auction = state?.auction;
@@ -203,7 +211,17 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
         setHighlightPickId(newest.category_item_id);
         window.setTimeout(() => setHighlightPickId(null), 350);
       }
+      if (state.last_outcome?.kind === 'forced') {
+        setMeme(memeForAuctionEvent('free_pick'));
+      } else if ((state.last_outcome?.price ?? 99) <= 2) {
+        setMeme(memeForAuctionEvent('sold_steal'));
+      }
+      if (winner?.squad_locked || (winner?.picks_count ?? 0) >= 5) {
+        setMeme(memeForAuctionEvent('squad_locked'));
+      }
     }
+    bidderHistory.current = [];
+    setBiddingWar(false);
     const id = window.setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(id);
   }, [state?.last_outcome, squads]);
@@ -212,7 +230,10 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     const res = state?.last_resolution ?? null;
     if (!res || res === lastResolution.current) return;
     lastResolution.current = res;
-    if (res === 'skipped') setToast('Everyone passed. Item skipped.');
+    if (res === 'skipped') {
+      setToast('ITEM SKIPPED');
+      setMeme(memeForAuctionEvent('item_skipped'));
+    }
   }, [state?.last_resolution]);
 
   useEffect(() => {
@@ -221,6 +242,8 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
       lastItemId.current = id;
       setItemEnterKey((k) => k + 1);
       setSoldFlash(false);
+      bidderHistory.current = [];
+      setBiddingWar(false);
     }
   }, [auction?.item?.id]);
 
@@ -234,6 +257,21 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     }
     lastPrice.current = livePrice;
   }, [livePrice]);
+
+  // Bidding war: distinct players repeatedly outbidding each other on same item
+  useEffect(() => {
+    const bidder = auction?.highest_bidder_id;
+    if (!bidder || !auction?.item?.id) return;
+    const hist = bidderHistory.current;
+    if (hist[hist.length - 1] === bidder) return;
+    hist.push(bidder);
+    if (hist.length > 6) hist.shift();
+    const unique = new Set(hist);
+    if (unique.size >= 2 && hist.length >= 3) {
+      setBiddingWar(true);
+      setMeme(memeForAuctionEvent('bidding_war'));
+    }
+  }, [auction?.highest_bidder_id, auction?.item?.id]);
 
   const onBid = async () => {
     if (pending || actionLock.current || !meState?.can_bid) return;
@@ -505,8 +543,40 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     </section>
   );
 
+  const onReact = async (key: string) => {
+    if (reactBusy) return;
+    setReactBusy(true);
+    try {
+      await postDraftReaction(round.id, key);
+    } catch {
+      /* rate limited / mapped */
+    } finally {
+      window.setTimeout(() => setReactBusy(false), 1200);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 sm:px-3">
+      <MemeToast message={meme} />
+      {biddingWar && (
+        <p className="mb-2 text-center font-display text-xs uppercase tracking-wide text-amber-300 animate-pulse motion-reduce:animate-none">
+          Bidding war
+        </p>
+      )}
+      <div className="mb-2 flex justify-center gap-1.5">
+        {ARENA_REACTIONS.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="rounded-lg border border-[#303238] bg-[#17191E] px-2 py-1 text-sm disabled:opacity-50"
+            disabled={reactBusy}
+            title={r.label}
+            onClick={() => void onReact(r.id)}
+          >
+            {r.emoji}
+          </button>
+        ))}
+      </div>
       {twoPlayer ? (
         <div className="hidden gap-3 lg:grid lg:grid-cols-[minmax(0,0.27fr)_minmax(0,0.46fr)_minmax(0,0.27fr)]">
           {meSquad && (

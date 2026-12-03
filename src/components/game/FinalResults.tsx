@@ -7,9 +7,17 @@ import { AchievementBadges } from '@/components/game/AchievementBadges';
 import { MemeToast } from '@/components/game/MemeToast';
 import { computeAchievements, computePlayerAchievements } from '@/lib/achievements';
 import { forceMeme } from '@/lib/memeReactions';
-import { shareResultsCard } from '@/lib/shareResults';
+import {
+  buildRecapPayloadFromPostDraft,
+  downloadBlob,
+  renderDraftRecap,
+  shareOrDownloadBlob,
+  type RecapFormat,
+} from '@/lib/draftRecap';
+import { createGameRecapShare } from '@/lib/recapApi';
+import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
 import { playSfx } from '@/lib/sfx';
-import { Loader2, Share2, RotateCcw, Home, Trophy } from 'lucide-react';
+import { Loader2, Share2, RotateCcw, Home, Trophy, Download, Link2, User } from 'lucide-react';
 
 interface Props {
   state: PostDraftState;
@@ -22,6 +30,7 @@ interface Props {
 export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }: Props) {
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [format, setFormat] = useState<RecapFormat>('landscape');
   const top = state.leaderboard[0];
   const winnerLineup = state.lineups.find((l) => l.room_player_id === top?.room_player_id);
   const myAchievements = useMemo(() => computeAchievements(state), [state]);
@@ -30,19 +39,54 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
     forceMeme(top?.room_player_id === state.me_room_player_id ? 'session_win' : 'round_loss'),
   );
 
+  const recapPayload = useMemo(
+    () =>
+      buildRecapPayloadFromPostDraft({
+        lineups: state.lineups,
+        scores: state.scores,
+        result_payload: state.result_payload,
+        round: state.round ?? undefined,
+        category_name: state.category?.name ?? state.round?.selected_category_slug ?? 'Draft',
+      }),
+    [state],
+  );
+
   useEffect(() => {
     playSfx('win');
   }, []);
 
-  const onShare = async () => {
+  const runExport = async (mode: 'all' | 'mine' | 'share' | 'link') => {
     setSharing(true);
     setShareNote(null);
     playSfx('click');
     try {
-      const mode = await shareResultsCard(state);
-      setShareNote(mode === 'shared' ? 'Shared.' : 'Downloaded results card.');
+      if (mode === 'link') {
+        if (!state.round?.id) throw new Error('ROUND_MISSING');
+        const created = await createGameRecapShare(state.round.id, recapPayload);
+        const url = `${window.location.origin}${created.path}`;
+        await navigator.clipboard.writeText(url);
+        setShareNote('Results link copied.');
+        return;
+      }
+      const blob = await renderDraftRecap(recapPayload, format, {
+        onlyPlayerId: mode === 'mine' ? state.me_room_player_id : null,
+      });
+      const filename =
+        mode === 'mine' ? `draft-chaos-my-squad-${format}.png` : `draft-chaos-recap-${format}.png`;
+      if (mode === 'share') {
+        const result = await shareOrDownloadBlob(
+          blob,
+          filename,
+          'Draft Chaos — The Draft Recap',
+          recapPayload.category_name,
+        );
+        setShareNote(result === 'shared' ? 'Shared recap.' : 'Downloaded recap PNG.');
+      } else {
+        await downloadBlob(blob, filename);
+        setShareNote(mode === 'mine' ? 'Saved your squad PNG.' : 'Saved full Draft Recap PNG.');
+      }
     } catch {
-      setShareNote('Could not share — try again.');
+      setShareNote('Could not export — wait for images and try again.');
     } finally {
       setSharing(false);
     }
@@ -60,7 +104,9 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
           <Trophy className="h-8 w-8" />
         </div>
         <p className="font-display text-3xl uppercase text-lime-300 sm:text-5xl">Final Showdown</p>
-        <p className="mt-2 text-sm text-white/60">Everyone&apos;s squads are locked. Vote decided the winner — not leftover cash.</p>
+        <p className="mt-2 text-sm text-white/60">
+          Everyone&apos;s squads are locked. Vote decided the winner — not leftover cash.
+        </p>
       </div>
 
       {podium.length > 0 && (
@@ -109,8 +155,17 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
               <ul className="mt-3 flex justify-center gap-2 overflow-x-auto">
                 {winnerLineup.picks.map((pick) => (
                   <li key={pick.slot_index} className="w-16 shrink-0">
-                    <ItemImage name={pick.item_name} imageUrl={pick.image_url} size="sm" className="mx-auto" />
+                    <ItemImage
+                      name={pick.item_name}
+                      imageUrl={pick.image_url}
+                      categorySlug={state.round?.selected_category_slug}
+                      size="sm"
+                      className="mx-auto"
+                    />
                     <p className="mt-1 line-clamp-2 text-[9px] text-white/60">{pick.item_name}</p>
+                    <p className="text-[9px] text-lime-300">
+                      {formatAcquisitionPrice(pick.price_paid, pick.is_auto_filled ? 'free_autofill' : 'purchased')}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -123,28 +178,40 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
       <AchievementBadges achievements={myAchievements} title="Your session aura" />
 
       <section className="glass rounded-3xl p-4">
-        <h3 className="font-display text-xs uppercase text-white/50">Round winners</h3>
-        <ul className="mt-3 space-y-2">
-          {state.round_history.map((entry) => {
-            const winners = entry.scores.filter((s) => s.is_winner);
-            return (
-              <li key={entry.round_number} className="rounded-2xl border border-white/10 px-3 py-2 text-sm">
-                <span className="text-white/45">R{entry.round_number}</span>{' '}
-                <span className="text-white/70">{entry.category_slug ?? 'category'}</span>
-                <span className="mt-1 block text-lime-300">
-                  {winners.map((w) => `${w.avatar} ${w.display_name}`).join(' · ') || 'Draw / unresolved'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-xs uppercase text-white/50">The Draft Recap</h3>
+          <select
+            className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-xs"
+            value={format}
+            onChange={(e) => setFormat(e.target.value as RecapFormat)}
+          >
+            <option value="landscape">Landscape 1920×1080</option>
+            <option value="square">Square 1080×1080</option>
+            <option value="story">Story 1080×1920</option>
+          </select>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <button type="button" className="btn-primary touch-target" disabled={sharing} onClick={() => void runExport('all')}>
+            {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Save Recap
+          </button>
+          <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('share')}>
+            <Share2 className="h-4 w-4" />
+            Share Recap
+          </button>
+          <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('mine')}>
+            <User className="h-4 w-4" />
+            Save My Squad
+          </button>
+          <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('link')}>
+            <Link2 className="h-4 w-4" />
+            Copy Results Link
+          </button>
+        </div>
+        {shareNote && <p className="mt-2 text-center text-xs text-white/50">{shareNote}</p>}
       </section>
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void onShare()}>
-          {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-          Share results
-        </button>
+      <div className="grid gap-2 sm:grid-cols-2">
         {isHost ? (
           <>
             <button
@@ -178,7 +245,6 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
           </p>
         )}
       </div>
-      {shareNote && <p className="text-center text-xs text-white/50">{shareNote}</p>}
     </div>
   );
 }

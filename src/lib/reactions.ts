@@ -41,8 +41,10 @@ export const LOW_MONEY_REACTIONS = [
 ] as const;
 
 export const GAME_REACTIONS = [
-  { id: 'skull', emoji: '💀', label: 'Skull' },
   { id: 'fire', emoji: '🔥', label: 'Fire' },
+  { id: 'laugh', emoji: '😂', label: 'Laugh' },
+  { id: 'skull', emoji: '💀', label: 'Skull' },
+  { id: 'shock', emoji: '😱', label: 'Shock' },
   { id: 'clown', emoji: '🤡', label: 'Clown' },
   { id: 'crying', emoji: '😭', label: 'Crying' },
   { id: 'w', emoji: 'W', label: 'W' },
@@ -51,6 +53,11 @@ export const GAME_REACTIONS = [
   { id: 'aura-down', emoji: '⬇️', label: 'Aura -1000' },
   { id: 'cooked', emoji: '🍳', label: 'Cooked' },
 ] as const;
+
+/** Compact Arena reaction strip — rate-limited in the host RPC. */
+export const ARENA_REACTIONS = GAME_REACTIONS.filter((r) =>
+  ['fire', 'laugh', 'skull', 'shock'].includes(r.id),
+);
 
 export const DRAFT_TITLES = [
   'Certified Chef',

@@ -63,7 +63,9 @@ export function DraftReveal({ state, isHost, busy, onBeginVoting }: Props) {
                   <ItemImage name={pick.item_name} imageUrl={pick.image_url} size="sm" className="sm:mx-auto" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{pick.item_name}</p>
-                    <p className="text-xs text-lime-300">${pick.price_paid}</p>
+                    <p className="text-xs text-lime-300">
+                      {pick.price_paid === 0 ? 'FREE' : `$${pick.price_paid}`}
+                    </p>
                   </div>
                 </li>
               ))}
