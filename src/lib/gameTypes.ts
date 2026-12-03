@@ -334,7 +334,12 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'DUPLICATE_FAMILY':
       return { title: 'Family feud blocked.', hint: 'You already own a variant of this character.' };
     case 'FEASIBILITY_BLOCK':
-      return { title: 'That move bricks the draft.', hint: 'Buying or skipping here would make five picks impossible. Choose the other option.' };
+      return {
+        title: 'Not enough unique items left.',
+        hint: 'Skipping here would leave too few eligible cards to finish five picks.',
+      };
+    case 'INVALID_AMOUNT':
+      return { title: 'Invalid price or balance.', hint: 'Amounts must be whole virtual dollars (0 or more).' };
     case 'TIMER_EXPIRED':
       return { title: 'Clock ran out.', hint: 'The server auto-fills remaining slots with affordable cards.' };
     case 'NO_CATEGORY_ITEMS':
@@ -345,7 +350,10 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'CATEGORY_NOT_FEASIBLE':
       return { title: 'Category cannot finish a $20 draft.', hint: 'Re-seed with balanced pricing (min five ≤ $20).' };
     case 'CATEGORY_CAPACITY':
-      return { title: 'Not enough items for this lobby.', hint: 'Pick a deeper category or play with fewer people.' };
+      return {
+        title: 'Category too small for this lobby.',
+        hint: 'Need at least 5 unique characters per player (30 for 6 players). Pick another category or fewer people.',
+      };
     case 'INVALID_BID':
       return { title: 'Bid amount rejected.', hint: 'First bid equals start price; then +$1 each time.' };
     case 'CANNOT_PASS_WHILE_LEADING':
@@ -383,7 +391,7 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'REVEAL_NOT_READY':
       return { title: 'Reveal not ready.', hint: 'Wait until every draft is locked.' };
     case 'NO_SELF_VOTE':
-      return { title: 'You cannot vote for yourself.', hint: 'Pick another draft. Democracy has standards.' };
+      return { title: 'Self-voting is allowed now.', hint: 'Refresh if you still see this — apply the V2.6 SQL script.' };
     case 'INVALID_VOTE_TARGET':
       return { title: 'That draft is not eligible.', hint: 'Vote for an active player in this round.' };
     case 'VOTING_CLOSED':
@@ -446,6 +454,7 @@ export function extractRpcError(err: unknown): string {
     'DUPLICATE_ITEM',
     'DUPLICATE_FAMILY',
     'FEASIBILITY_BLOCK',
+    'INVALID_AMOUNT',
     'TIMER_EXPIRED',
     'TIMER_NOT_EXPIRED',
     'NO_CATEGORY_ITEMS',

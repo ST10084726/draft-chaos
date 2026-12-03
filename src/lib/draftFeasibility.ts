@@ -1,5 +1,7 @@
 /** Pure draft feasibility helpers (mirrored by SQL RPCs). */
 
+import { isAffordable, parseMoneyAmount } from '@/lib/affordability';
+
 export interface DraftCard {
   key: string;
   name: string;
@@ -39,7 +41,9 @@ export function canCompleteDraft(options: {
     options.ownedNames,
     options.ownedFamilies,
   );
-  return sum !== null && sum <= options.budget;
+  // V2.6: free/auto picks fill unpaid slots — money reserve is not required.
+  // Still need enough unique eligible cards remaining.
+  return sum !== null;
 }
 
 export function canBuyCard(options: {
@@ -53,25 +57,20 @@ export function canBuyCard(options: {
   const card = options.deck[options.index];
   if (!card) return { ok: false, reason: 'NO_CARD' };
   if (options.picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  if (options.budget < card.price) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+
+  const priceCheck = parseMoneyAmount(card.price);
+  if (!priceCheck.ok) return { ok: false, reason: 'INVALID_AMOUNT' };
+
+  const afford = isAffordable(options.budget, card.price);
+  if (!afford.ok) return { ok: false, reason: afford.reason };
+
   if (options.ownedNames.has(card.name)) return { ok: false, reason: 'DUPLICATE_ITEM' };
   if (card.family && options.ownedFamilies.has(card.family)) {
     return { ok: false, reason: 'DUPLICATE_FAMILY' };
   }
 
-  const nextNames = new Set(options.ownedNames);
-  nextNames.add(card.name);
-  const nextFamilies = new Set(options.ownedFamilies);
-  if (card.family) nextFamilies.add(card.family);
-
-  const ok = canCompleteDraft({
-    remaining: options.deck.slice(options.index + 1),
-    slotsNeeded: 5 - (options.picksCount + 1),
-    budget: options.budget - card.price,
-    ownedNames: nextNames,
-    ownedFamilies: nextFamilies,
-  });
-  return ok ? { ok: true } : { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  // V2.6: no remaining-slot money reservation. Spend entire balance is allowed.
+  return { ok: true };
 }
 
 export function canSkipCard(options: {
@@ -83,14 +82,17 @@ export function canSkipCard(options: {
   ownedFamilies: Set<string>;
 }): { ok: boolean; reason?: string } {
   if (options.picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  const ok = canCompleteDraft({
-    remaining: options.deck.slice(options.index + 1),
-    slotsNeeded: 5 - options.picksCount,
-    budget: options.budget,
-    ownedNames: options.ownedNames,
-    ownedFamilies: options.ownedFamilies,
-  });
-  return ok ? { ok: true } : { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  const slotsNeeded = 5 - options.picksCount;
+  const remaining = options.deck.slice(options.index + 1);
+  const eligibleCount = remaining.filter(
+    (c) => !options.ownedNames.has(c.name) && (!c.family || !options.ownedFamilies.has(c.family)),
+  ).length;
+  // Only block skip when there are not enough unique cards left (free picks allowed).
+  if (eligibleCount < slotsNeeded) {
+    return { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  }
+  void options.budget;
+  return { ok: true };
 }
 
 export function autoFillPicks(options: {
@@ -113,42 +115,23 @@ export function autoFillPicks(options: {
     const eligible = remaining
       .filter((c) => !ownedNames.has(c.name))
       .filter((c) => !c.family || !ownedFamilies.has(c.family))
-      .filter((c) => c.price <= budget)
       .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
 
-    let chosen: DraftCard | null = null;
-    for (const candidate of eligible) {
-      const nextNames = new Set(ownedNames);
-      nextNames.add(candidate.name);
-      const nextFamilies = new Set(ownedFamilies);
-      if (candidate.family) nextFamilies.add(candidate.family);
-      const afterIdx = options.deck.findIndex((c, i) => i >= index && c.key === candidate.key) + 1;
-      if (
-        canCompleteDraft({
-          remaining: options.deck.slice(afterIdx),
-          slotsNeeded: 5 - (picksCount + 1),
-          budget: budget - candidate.price,
-          ownedNames: nextNames,
-          ownedFamilies: nextFamilies,
-        })
-      ) {
-        chosen = candidate;
-        index = afterIdx;
-        break;
-      }
-    }
+    // Prefer affordable paid picks; otherwise take a free ($0) allocation.
+    const paid = eligible.find((c) => c.price <= budget) ?? null;
+    const source = paid ?? eligible[0] ?? null;
+    if (!source) break;
 
-    if (!chosen) {
-      chosen = eligible[0] ?? null;
-      if (!chosen) break;
-      index = options.deck.findIndex((c, i) => i >= index && c.key === chosen!.key) + 1;
-    }
+    const paidPrice = paid ? source.price : 0;
+    const chosen: DraftCard = paid ? source : { ...source, price: 0 };
+    const afterIdx = options.deck.findIndex((c, i) => i >= index && c.key === source.key) + 1;
+    index = afterIdx > 0 ? afterIdx : index + 1;
 
     picks.push(chosen);
     picksCount += 1;
-    budget -= chosen.price;
-    ownedNames.add(chosen.name);
-    if (chosen.family) ownedFamilies.add(chosen.family);
+    budget = Math.max(0, budget - paidPrice);
+    ownedNames.add(source.name);
+    if (source.family) ownedFamilies.add(source.family);
   }
 
   return picks;

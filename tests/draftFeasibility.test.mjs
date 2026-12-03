@@ -1,57 +1,45 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-/** Mirror of src/lib/draftFeasibility.ts for node:test without a TS loader. */
+/** Mirror of src/lib/draftFeasibility.ts for node:test without a TS loader (V2.6). */
 
-function cheapestCompletableSum(remaining, slotsNeeded, ownedNames, ownedFamilies) {
-  if (slotsNeeded <= 0) return 0;
-  const eligible = remaining
-    .filter((c) => !ownedNames.has(c.name))
-    .filter((c) => !c.family || !ownedFamilies.has(c.family))
-    .map((c) => c.price)
-    .sort((a, b) => a - b);
-  if (eligible.length < slotsNeeded) return null;
-  return eligible.slice(0, slotsNeeded).reduce((s, p) => s + p, 0);
+function parseMoneyAmount(raw) {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0) return { ok: false };
+    return { ok: true, value: raw };
+  }
+  return { ok: false };
 }
 
-function canCompleteDraft({ remaining, slotsNeeded, budget, ownedNames, ownedFamilies }) {
-  const sum = cheapestCompletableSum(remaining, slotsNeeded, ownedNames, ownedFamilies);
-  return sum !== null && sum <= budget;
+function isAffordable(balance, price) {
+  const bal = parseMoneyAmount(balance);
+  const cost = parseMoneyAmount(price);
+  if (!bal.ok || !cost.ok) return { ok: false, reason: 'INVALID_AMOUNT' };
+  if (cost.value > bal.value) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+  return { ok: true, remaining: bal.value - cost.value };
 }
 
 function canBuyCard({ deck, index, picksCount, budget, ownedNames, ownedFamilies }) {
   const card = deck[index];
   if (!card) return { ok: false, reason: 'NO_CARD' };
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  if (budget < card.price) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+  if (!parseMoneyAmount(card.price).ok) return { ok: false, reason: 'INVALID_AMOUNT' };
+  const afford = isAffordable(budget, card.price);
+  if (!afford.ok) return { ok: false, reason: afford.reason };
   if (ownedNames.has(card.name)) return { ok: false, reason: 'DUPLICATE_ITEM' };
   if (card.family && ownedFamilies.has(card.family)) return { ok: false, reason: 'DUPLICATE_FAMILY' };
-
-  const nextNames = new Set(ownedNames);
-  nextNames.add(card.name);
-  const nextFamilies = new Set(ownedFamilies);
-  if (card.family) nextFamilies.add(card.family);
-
-  const ok = canCompleteDraft({
-    remaining: deck.slice(index + 1),
-    slotsNeeded: 5 - (picksCount + 1),
-    budget: budget - card.price,
-    ownedNames: nextNames,
-    ownedFamilies: nextFamilies,
-  });
-  return ok ? { ok: true } : { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  return { ok: true };
 }
 
-function canSkipCard({ deck, index, picksCount, budget, ownedNames, ownedFamilies }) {
+function canSkipCard({ deck, index, picksCount, ownedNames, ownedFamilies }) {
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  const ok = canCompleteDraft({
-    remaining: deck.slice(index + 1),
-    slotsNeeded: 5 - picksCount,
-    budget,
-    ownedNames,
-    ownedFamilies,
-  });
-  return ok ? { ok: true } : { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  const slotsNeeded = 5 - picksCount;
+  const remaining = deck.slice(index + 1);
+  const eligibleCount = remaining.filter(
+    (c) => !ownedNames.has(c.name) && (!c.family || !ownedFamilies.has(c.family)),
+  ).length;
+  if (eligibleCount < slotsNeeded) return { ok: false, reason: 'FEASIBILITY_BLOCK' };
+  return { ok: true };
 }
 
 function autoFillPicks({ deck, index, picksCount, budget, ownedNames, ownedFamilies }) {
@@ -67,40 +55,19 @@ function autoFillPicks({ deck, index, picksCount, budget, ownedNames, ownedFamil
     const eligible = remaining
       .filter((c) => !names.has(c.name))
       .filter((c) => !c.family || !families.has(c.family))
-      .filter((c) => c.price <= cash)
       .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
-
-    let chosen = null;
-    for (const candidate of eligible) {
-      const nextNames = new Set(names);
-      nextNames.add(candidate.name);
-      const nextFamilies = new Set(families);
-      if (candidate.family) nextFamilies.add(candidate.family);
-      const afterIdx = deck.findIndex((c, i) => i >= idx && c.key === candidate.key) + 1;
-      if (
-        canCompleteDraft({
-          remaining: deck.slice(afterIdx),
-          slotsNeeded: 5 - (count + 1),
-          budget: cash - candidate.price,
-          ownedNames: nextNames,
-          ownedFamilies: nextFamilies,
-        })
-      ) {
-        chosen = candidate;
-        idx = afterIdx;
-        break;
-      }
-    }
-    if (!chosen) {
-      chosen = eligible[0] ?? null;
-      if (!chosen) break;
-      idx = deck.findIndex((c, i) => i >= idx && c.key === chosen.key) + 1;
-    }
+    const paid = eligible.find((c) => c.price <= cash) ?? null;
+    const source = paid ?? eligible[0] ?? null;
+    if (!source) break;
+    const paidPrice = paid ? source.price : 0;
+    const chosen = paid ? source : { ...source, price: 0 };
+    const afterIdx = deck.findIndex((c, i) => i >= idx && c.key === source.key) + 1;
+    idx = afterIdx > 0 ? afterIdx : idx + 1;
     picks.push(chosen);
     count += 1;
-    cash -= chosen.price;
-    names.add(chosen.name);
-    if (chosen.family) families.add(chosen.family);
+    cash = Math.max(0, cash - paidPrice);
+    names.add(source.name);
+    if (source.family) families.add(source.family);
   }
   return picks;
 }
@@ -117,20 +84,7 @@ const balancedDeck = [
   { key: 'i', name: 'Mid', price: 4 },
 ];
 
-test('initial budget path can complete five picks within $20', () => {
-  assert.equal(
-    canCompleteDraft({
-      remaining: balancedDeck,
-      slotsNeeded: 5,
-      budget: 20,
-      ownedNames: new Set(),
-      ownedFamilies: new Set(),
-    }),
-    true,
-  );
-});
-
-test('valid purchase of mid-tier card remains feasible', () => {
+test('valid purchase of mid-tier card remains affordable', () => {
   const res = canBuyCard({
     deck: balancedDeck,
     index: 1,
@@ -184,10 +138,6 @@ test('duplicate item and family prevention', () => {
     { key: '1', name: 'Goku', price: 10, family: 'Goku' },
     { key: '2', name: 'SS Goku', price: 9, family: 'Goku' },
     { key: '3', name: 'A', price: 1 },
-    { key: '4', name: 'B', price: 1 },
-    { key: '5', name: 'C', price: 1 },
-    { key: '6', name: 'D', price: 1 },
-    { key: '7', name: 'E', price: 1 },
   ];
   const fam = canBuyCard({
     deck: familyDeck,
@@ -202,17 +152,6 @@ test('duplicate item and family prevention', () => {
 });
 
 test('invalid skip blocked when remaining cards cannot finish draft', () => {
-  const tight = [
-    { key: '1', name: 'Exp1', price: 10 },
-    { key: '2', name: 'Exp2', price: 10 },
-    { key: '3', name: 'OnlyCheap1', price: 1 },
-    { key: '4', name: 'OnlyCheap2', price: 1 },
-    { key: '5', name: 'OnlyCheap3', price: 1 },
-    { key: '6', name: 'OnlyCheap4', price: 1 },
-    { key: '7', name: 'OnlyCheap5', price: 1 },
-  ];
-  // At index 0 with 5 slots and $5 — must buy through to cheap fillers; skipping Exp1 may still work
-  // Force a case with only 4 eligible remaining after skip
   const sparse = [
     { key: 'x', name: 'MustTake', price: 1 },
     { key: 'a', name: 'A', price: 1 },
@@ -224,18 +163,16 @@ test('invalid skip blocked when remaining cards cannot finish draft', () => {
     deck: sparse,
     index: 0,
     picksCount: 0,
-    budget: 20,
     ownedNames: new Set(),
     ownedFamilies: new Set(),
   });
   assert.equal(skip.ok, false);
   assert.equal(skip.reason, 'FEASIBILITY_BLOCK');
-  void tight;
 });
 
-test('feasibility uses actual remaining prices not fixed $1 assumption', () => {
+test('V2.6: $12 can buy $10 with no remaining-slot money reserve', () => {
   const deck = [
-    { key: '1', name: 'Premium', price: 10 },
+    { key: '1', name: 'Car', price: 10 },
     { key: '2', name: 'AlsoPremium', price: 9 },
     { key: '3', name: 'Mid1', price: 4 },
     { key: '4', name: 'Mid2', price: 4 },
@@ -243,20 +180,30 @@ test('feasibility uses actual remaining prices not fixed $1 assumption', () => {
     { key: '6', name: 'Mid4', price: 4 },
     { key: '7', name: 'Mid5', price: 4 },
   ];
-  // After buying Premium ($10), need 4 more with $10 left but cheapest four mids = $16 → blocked
   const res = canBuyCard({
     deck,
     index: 0,
     picksCount: 0,
-    budget: 20,
+    budget: 12,
     ownedNames: new Set(),
     ownedFamilies: new Set(),
   });
-  assert.equal(res.ok, false);
-  assert.equal(res.reason, 'FEASIBILITY_BLOCK');
+  assert.equal(res.ok, true);
 });
 
-test('timer auto-fill never exceeds budget or five items', () => {
+test('V2.6: spend entire balance on a purchase is allowed', () => {
+  const res = canBuyCard({
+    deck: balancedDeck,
+    index: 0,
+    picksCount: 0,
+    budget: 10,
+    ownedNames: new Set(),
+    ownedFamilies: new Set(),
+  });
+  assert.equal(res.ok, true);
+});
+
+test('timer auto-fill never exceeds budget or five items; free fills when broke', () => {
   const picks = autoFillPicks({
     deck: balancedDeck,
     index: 0,
@@ -269,6 +216,17 @@ test('timer auto-fill never exceeds budget or five items', () => {
   const spent = picks.reduce((s, p) => s + p.price, 0);
   assert.ok(spent <= 20);
   assert.equal(picks.length, 5);
+
+  const broke = autoFillPicks({
+    deck: balancedDeck,
+    index: 0,
+    picksCount: 2,
+    budget: 0,
+    ownedNames: new Set(['Star', 'Solid']),
+    ownedFamilies: new Set(),
+  });
+  assert.equal(broke.length, 3);
+  assert.ok(broke.every((p) => p.price === 0));
 });
 
 test('contextual buy messages stay meme-coded', () => {

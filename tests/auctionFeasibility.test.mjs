@@ -10,10 +10,11 @@ function isValidStartPrice(price) {
   return Number.isInteger(price) && price >= 1 && price <= 5;
 }
 
-function canAffordAuctionBid({ bid, budget, picksCount, remainingCatalog, ownedIds }) {
+function canAffordAuctionBid({ bid, budget, picksCount, remainingCatalog, ownedIds, keepReserve = false }) {
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
   if (!Number.isInteger(bid) || bid < 1) return { ok: false, reason: 'INVALID_BID' };
   if (bid > budget) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+  if (!keepReserve) return { ok: true };
   const slotsAfter = 5 - (picksCount + 1);
   if (slotsAfter <= 0) return { ok: true };
   const cheap = remainingCatalog
@@ -50,13 +51,22 @@ function pickAutofillItems(catalog, ownedIds, slotsNeeded, budget) {
   let cash = budget;
   let need = slotsNeeded;
   while (need > 0) {
-    const next = catalog
+    const affordable = catalog
       .filter((c) => !owned.has(c.id) && c.price <= cash)
       .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))[0];
-    if (!next) break;
-    picks.push(next);
-    owned.add(next.id);
-    cash -= next.price;
+    if (affordable) {
+      picks.push(affordable);
+      owned.add(affordable.id);
+      cash -= affordable.price;
+      need -= 1;
+      continue;
+    }
+    const free = catalog
+      .filter((c) => !owned.has(c.id))
+      .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))[0];
+    if (!free) break;
+    picks.push({ ...free, price: 0 });
+    owned.add(free.id);
     need -= 1;
   }
   return picks;
@@ -123,27 +133,45 @@ test('expiry awards high bidder or skips', () => {
   );
 });
 
-test('budget / feasibility blocks overspend', () => {
+test('default bid-to-zero allows spending down to $0; optional reserve still blocks', () => {
   const owned = new Set();
-  const ok = canAffordAuctionBid({
+  const bidToZero = canAffordAuctionBid({
     bid: 10,
     budget: 12,
     picksCount: 1,
     remainingCatalog: catalog,
     ownedIds: owned,
   });
-  // after paying 10, $2 left for 4 slots — not enough
-  assert.equal(ok.ok, false);
-  assert.equal(ok.reason, 'FEASIBILITY_BLOCK');
+  assert.equal(bidToZero.ok, true);
 
-  const cheapOk = canAffordAuctionBid({
-    bid: 2,
-    budget: 20,
-    picksCount: 0,
+  const entire = canAffordAuctionBid({
+    bid: 12,
+    budget: 12,
+    picksCount: 1,
     remainingCatalog: catalog,
     ownedIds: owned,
   });
-  assert.equal(cheapOk.ok, true);
+  assert.equal(entire.ok, true);
+
+  const overspend = canAffordAuctionBid({
+    bid: 13,
+    budget: 12,
+    picksCount: 1,
+    remainingCatalog: catalog,
+    ownedIds: owned,
+  });
+  assert.equal(overspend.reason, 'INSUFFICIENT_FUNDS');
+
+  const reserved = canAffordAuctionBid({
+    bid: 10,
+    budget: 12,
+    picksCount: 1,
+    remainingCatalog: catalog,
+    ownedIds: owned,
+    keepReserve: true,
+  });
+  assert.equal(reserved.ok, false);
+  assert.equal(reserved.reason, 'FEASIBILITY_BLOCK');
 });
 
 test('late bid extends when under 3s', () => {

@@ -1,5 +1,7 @@
 /** Pure auction bid feasibility helpers (mirrored by SQL RPCs). */
 
+import { isAffordable, parseMoneyAmount } from '@/lib/affordability';
+
 export interface AuctionCatalogItem {
   id: string;
   name: string;
@@ -15,17 +17,28 @@ export function isValidStartPrice(price: number): boolean {
   return Number.isInteger(price) && price >= 1 && price <= 5;
 }
 
+/**
+ * Default Arena rule (V2.1+): bid-to-zero — no remaining-slot reserve.
+ * Optional keepReserve mirrors rooms.settings.keep_reserve.
+ */
 export function canAffordAuctionBid(options: {
   bid: number;
   budget: number;
   picksCount: number;
   remainingCatalog: AuctionCatalogItem[];
   ownedIds: Set<string>;
+  keepReserve?: boolean;
 }): { ok: true } | { ok: false; reason: string } {
-  const { bid, budget, picksCount, remainingCatalog, ownedIds } = options;
+  const { bid, budget, picksCount, remainingCatalog, ownedIds, keepReserve = false } = options;
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  if (!Number.isInteger(bid) || bid < 1) return { ok: false, reason: 'INVALID_BID' };
-  if (bid > budget) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+
+  const bidParsed = parseMoneyAmount(bid);
+  if (!bidParsed.ok || bidParsed.value < 1) return { ok: false, reason: 'INVALID_BID' };
+
+  const afford = isAffordable(budget, bid);
+  if (!afford.ok) return { ok: false, reason: afford.reason ?? 'INSUFFICIENT_FUNDS' };
+
+  if (!keepReserve) return { ok: true };
 
   const slotsAfter = 5 - (picksCount + 1);
   if (slotsAfter <= 0) return { ok: true };
@@ -80,13 +93,23 @@ export function pickAutofillItems(
   let cash = budget;
   let need = slotsNeeded;
   while (need > 0) {
-    const next = catalog
+    const affordable = catalog
       .filter((c) => !owned.has(c.id) && c.price <= cash)
       .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))[0];
-    if (!next) break;
-    picks.push(next);
-    owned.add(next.id);
-    cash -= next.price;
+    if (affordable) {
+      picks.push(affordable);
+      owned.add(affordable.id);
+      cash -= affordable.price;
+      need -= 1;
+      continue;
+    }
+    // Free allocation when cash is exhausted.
+    const free = catalog
+      .filter((c) => !owned.has(c.id))
+      .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))[0];
+    if (!free) break;
+    picks.push({ ...free, price: 0 });
+    owned.add(free.id);
     need -= 1;
   }
   return picks;

@@ -41,6 +41,15 @@ export function RoundResults({ state, isHost, busy, onNextRound }: Props) {
       return { ...s, lineup };
     });
 
+  const totalVotesSubmitted = state.scores.reduce((s, row) => s + row.vote_count, 0);
+  const votesCast =
+    typeof (payload as { votes_cast?: number }).votes_cast === 'number'
+      ? (payload as { votes_cast: number }).votes_cast
+      : Math.max(state.voting.votes_cast || 0, totalVotesSubmitted);
+  const eligible = state.voting.eligible_voters || state.lineups.length;
+  const abstainCount = Math.max(0, eligible - votesCast);
+  const noVotes = totalVotesSubmitted === 0 || payload.headline === 'No votes submitted';
+
   return (
     <div className="relative mx-auto max-w-3xl space-y-5 overflow-hidden animate-slide-up">
       <ConfettiBurst />
@@ -51,10 +60,14 @@ export function RoundResults({ state, isHost, busy, onNextRound }: Props) {
           <Trophy className="h-8 w-8" />
         </div>
         <p className="font-display text-3xl uppercase text-lime-300 sm:text-4xl">
-          {payload.is_draw ? 'Draw' : 'Round Winner'}
+          {noVotes ? 'No Votes Submitted' : payload.is_draw ? 'Draw' : 'Round Winner'}
         </p>
-        <p className="mt-2 font-display text-xl uppercase text-grape-300">{award}</p>
+        <p className="mt-2 font-display text-xl uppercase text-grape-300">{noVotes ? 'DEMOCRACY IS COOKED' : award}</p>
         <p className="mt-2 text-sm text-white/60">{payload.headline}</p>
+        <p className="mt-1 text-xs text-white/40">
+          {votesCast} vote{votesCast === 1 ? '' : 's'} submitted
+          {abstainCount > 0 ? ` · ${abstainCount} abstention${abstainCount === 1 ? '' : 's'}` : ''}
+        </p>
       </div>
 
       {podium.length > 0 && (
@@ -137,19 +150,57 @@ export function RoundResults({ state, isHost, busy, onNextRound }: Props) {
                   vote_count: s.vote_count,
                 };
               })
-          ).map((row) => (
-            <li
-              key={row.room_player_id}
-              className="flex items-center justify-between rounded-2xl border border-white/10 px-3 py-2"
-            >
-              <span className="flex items-center gap-2 text-sm">
-                <span>{row.avatar}</span>
-                {row.display_name}
-              </span>
-              <span className="font-display text-lime-300">{row.vote_count}</span>
-            </li>
-          ))}
+          ).map((row) => {
+            const pct =
+              totalVotesSubmitted > 0
+                ? Math.round((row.vote_count / totalVotesSubmitted) * 100)
+                : 0;
+            return (
+              <li
+                key={row.room_player_id}
+                className="flex items-center justify-between rounded-2xl border border-white/10 px-3 py-2"
+              >
+                <span className="flex items-center gap-2 text-sm">
+                  <span>{row.avatar}</span>
+                  {row.display_name}
+                </span>
+                <span className="font-display text-lime-300">
+                  {row.vote_count}
+                  <span className="ml-2 text-[10px] font-sans text-white/40">{pct}%</span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="font-display text-xs uppercase text-white/50">Every squad</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {state.lineups.map((lineup) => {
+            const spent = lineup.money_spent ?? lineup.picks.reduce((s, p) => s + p.price_paid, 0);
+            return (
+              <article key={lineup.room_player_id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate font-display text-sm uppercase">
+                    {lineup.avatar} {lineup.display_name}
+                  </p>
+                  <p className="text-[10px] text-white/45">
+                    ${spent} spent · ${lineup.budget_remaining ?? Math.max(0, 20 - spent)} left
+                  </p>
+                </div>
+                <ul className="mt-2 grid grid-cols-5 gap-1">
+                  {lineup.picks.map((pick) => (
+                    <li key={pick.slot_index} className="text-center">
+                      <ItemImage name={pick.item_name} imageUrl={pick.image_url} size="sm" className="mx-auto" />
+                      <p className="mt-0.5 line-clamp-2 text-[9px] text-white/60">{pick.item_name}</p>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       <div className="flex flex-wrap gap-2">

@@ -229,6 +229,7 @@ report.checks.rpc = {
     p_gives_each: 2,
   }),
   arena_rules_version: await probeRpc('arena_rules_version', {}),
+  gameplay_rules_version: await probeRpc('gameplay_rules_version', {}),
 };
 
 // RLS: direct writes must fail
@@ -295,12 +296,22 @@ report.checks.arena_v22 = {
 };
 const versionProbe = report.checks.rpc.arena_rules_version;
 const versionRaw = String(versionProbe?.raw ?? versionProbe?.msg ?? '');
+const versionData = String(versionProbe?.data ?? '');
 const v24 =
   Boolean(versionProbe?.exists) &&
-  (/v2\.4/i.test(versionRaw) || versionProbe?.data === 'v2.4' || /v2\.4/i.test(String(versionProbe?.data ?? '')));
+  (/v2\.4|v2\.6/i.test(versionRaw) || /v2\.4|v2\.6/i.test(versionData));
 report.checks.arena_v24 = {
   ready: v24,
   version: (versionProbe?.data ?? versionRaw.slice(0, 40)) || null,
+};
+const gameplayProbe = report.checks.rpc.gameplay_rules_version;
+const gameplayData = String(gameplayProbe?.data ?? gameplayProbe?.msg ?? '');
+const v26 =
+  Boolean(gameplayProbe?.exists) &&
+  (/v2\.6/i.test(gameplayData) || versionData === 'v2.6' || /v2\.6/i.test(versionData));
+report.checks.gameplay_v26 = {
+  ready: v26,
+  version: (gameplayProbe?.data ?? versionProbe?.data ?? gameplayData.slice(0, 40)) || null,
 };
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
@@ -311,6 +322,7 @@ report.ready_for_live_auction = Boolean(
 report.ready_for_live_two_player = report.ready_for_live_auction;
 report.ready_for_arena_v22 = Boolean(report.ready_for_live_auction && v22);
 report.ready_for_arena_v24 = Boolean(report.ready_for_arena_v22 && v24);
+report.ready_for_gameplay_v26 = Boolean(report.ready_for_arena_v24 && v26);
 report.summary = {
   anonOk,
   seeded,
@@ -324,6 +336,7 @@ report.summary = {
   v21,
   v22,
   v24,
+  v26,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -364,6 +377,11 @@ if (!v22) {
 if (!v24) {
   report.next_steps.push(
     'Apply Arena V2.4 SQL: scripts/SETUP_ARENA_V2_4.sql (lobby replay + 30s bid timer). Production merge waits on this.',
+  );
+}
+if (!v26) {
+  report.next_steps.push(
+    'Apply Gameplay Stability V2.6 SQL: scripts/SETUP_GAMEPLAY_STABILITY_V2_6.sql (budget + self-voting + family capacity). Production merge waits on this.',
   );
 }
 if (!seeded || !playable) {

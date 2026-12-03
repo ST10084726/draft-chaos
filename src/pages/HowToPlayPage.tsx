@@ -6,8 +6,8 @@ const RULES = [
   { icon: CreditCard, title: 'You get $20', body: 'Virtual money only — no real payments, ever. Spend it across exactly five draft slots.' },
   { icon: HandMetal, title: 'Buy or skip', body: 'Cards flip one at a time. Bought it? It\'s locked in. Skipped it? Gone forever. No take-backs.' },
   { icon: Timer, title: 'Beat the clock', body: 'Run out of time and the game auto-fills your remaining slots with whatever you can afford. Merciless.' },
-  { icon: Ban, title: 'Budget rules', body: 'You can\'t overspend, can\'t double-buy, and must always keep enough left to fill every slot.' },
-  { icon: Trophy, title: 'The squad votes', body: 'Lineups are revealed, then everyone votes for the best draft. Most votes wins the round. Money spent means nothing.' },
+  { icon: Ban, title: 'Budget rules', body: 'You can\'t overspend or double-buy. You may spend your entire remaining balance — leftover cash is optional, not required.' },
+  { icon: Trophy, title: 'The squad votes', body: 'Lineups are revealed, then everyone gets 30 seconds to vote for the best draft — including their own. Most votes wins. Money spent means nothing.' },
 ];
 
 const SCORING = [

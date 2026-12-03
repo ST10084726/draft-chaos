@@ -24,7 +24,7 @@ export function DraftReveal({ state, isHost, busy, onBeginVoting }: Props) {
               {category.name} — {category.objective}
             </>
           ) : (
-            'Squad lineups unlocked. Judge quietly… then vote.'
+            'Squad lineups unlocked. Judge quietly… then vote — including your own.'
           )}
         </p>
       </div>

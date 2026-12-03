@@ -1,0 +1,15 @@
+{
+  "version": "v2.6",
+  "branch": "feature/gameplay-stability-v2.6",
+  "rollback_tag": "rollback-pre-gameplay-v26",
+  "sql_script": "scripts/SETUP_GAMEPLAY_STABILITY_V2_6.sql",
+  "root_cause_solo_12_10": "FEASIBILITY_BLOCK remaining-slot money reservation in canBuyCard / draft_can_complete — not raw balance check",
+  "battle_mode": "No separate Battle mode; live multiplayer is The Arena (auction). Bid-to-zero already default unless keep_reserve.",
+  "voting_glitches_confirmed": [
+    "Self-vote blocked by CHECK + NO_SELF_VOTE + UI filter",
+    "cast_draft_vote ignored phase_ends_at deadline",
+    "RLS allowed reading others' votes during open voting",
+    "UI copy said vote locked while changes were allowed"
+  ],
+  "wait_for_sql_before_main_merge": true
+}

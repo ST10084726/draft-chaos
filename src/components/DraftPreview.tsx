@@ -51,15 +51,14 @@ export function DraftPreview() {
   const card = PREVIEW_ITEMS[cardIndex];
   const filledCount = slots.filter(Boolean).length;
   const remainingSlots = SLOT_COUNT - filledCount;
-  const minNeededAfterBuy = Math.max(0, remainingSlots - 1);
+  // V2.6: spend entire remaining balance is allowed — no $1×slots reserve.
   const canBuy =
     !finished &&
     !flying &&
     !!card &&
     !bought.includes(card.name) &&
     remainingSlots > 0 &&
-    budget >= card.price &&
-    budget - card.price >= minNeededAfterBuy;
+    budget >= card.price;
 
   const advance = (nextSlots: (PreviewItem | null)[]) => {
     if (nextSlots.every(Boolean)) {

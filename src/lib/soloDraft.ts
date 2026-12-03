@@ -7,8 +7,9 @@ import {
   canSkipCard,
   type DraftCard,
 } from '@/lib/draftFeasibility';
+import { checkBudgetIntegrity, logBudgetAnomaly, STARTING_BUDGET } from '@/lib/affordability';
 
-export const SOLO_BUDGET = 20;
+export const SOLO_BUDGET = STARTING_BUDGET;
 export const SOLO_PICKS = 5;
 
 export interface SoloPick {
@@ -175,6 +176,11 @@ export function soloBuy(state: SoloDraftState): SoloDraftState {
     budget: state.budget - card.price,
     index: state.index + 1,
   };
+  const settled = next.picks.reduce((s, p) => s + p.price_paid, 0);
+  logBudgetAnomaly(
+    'solo-buy',
+    checkBudgetIntegrity({ remainingBudget: next.budget, settledSpending: settled }),
+  );
   return maybeComplete(next);
 }
 

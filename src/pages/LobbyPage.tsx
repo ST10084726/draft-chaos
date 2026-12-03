@@ -403,7 +403,7 @@ export function LobbyPage() {
                             .finally(() => setBusy(false));
                         }}
                       />
-                      Keep a reserve (safer bidding)
+                      Keep a reserve (optional — default allows bidding to $0)
                     </label>
                     <label className="flex items-center gap-2">
                       <input
