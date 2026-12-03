@@ -28,6 +28,11 @@ That violates `UNIQUE (room_id, round_number)`, which surfaced as the generic â€
 - Pass / reject / refresh do not reset the timer.
 - Immediate resolution rules (no competitors, pass-all, last squad) unchanged.
 
-## 6. Tests / git
+## 6. Tests / git / preview
 
-See feature branch `feature/arena-v2.4`. Wait for SQL before merging `main`.
+- typecheck / lint / build pass; **69** unit tests pass
+- `ready_for_arena_v24: false` until SQL applied
+- Branch: **`feature/arena-v2.4`** @ `b441966`
+- Rollback tag: `rollback-pre-arena-v24`
+- Preview: https://project-8y19tssol-syuren187-4330.vercel.app
+- Production: **not updated** â€” waiting on your SQL confirmation
