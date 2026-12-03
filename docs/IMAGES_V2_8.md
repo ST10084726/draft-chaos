@@ -28,6 +28,13 @@ Previous enrichment pipelines preferred Wikipedia page thumbnails using bare ite
 2. Apply in Supabase SQL editor.
 3. Confirm here → merge `feature/images-v2.8` → deploy existing Vercel project.
 
+**Waiting on SQL** — do not merge/deploy production until `UPDATE_CATALOG_IMAGES_V2_8.sql` is applied.
+
+- Branch: `feature/images-v2.8` @ `fe5541b`
+- Rollback tag: `rollback-pre-images-v28`
+- Preview: https://project-8me10dob0-syuren187-4330.vercel.app
+- Local gallery: http://127.0.0.1:5173/dev/image-audit
+
 ## Rollback
 
 Git tag: `rollback-pre-images-v28` (points at pre-branch main).
