@@ -40,6 +40,12 @@ Per-category + miss list: `docs/IMAGE_UPDATE_V2_3_META.json`. Re-run `npm run im
 - typecheck / lint / unit / build
 - New: `tests/arenaV23.test.mjs`
 
-## 9. Manual checklist (after SQL)
+## 9. Git / preview
+
+- Branch: **`feature/arena-v2.3`** @ `531f1e8`
+- Preview: https://project-2s1jr2ybr-syuren187-4330.vercel.app (Vercel auth may apply)
+- Production: **not updated** — apply image SQL first, then confirm here
+
+## 10. Manual checklist (after SQL)
 
 Premier League Live Pick shows Declan Rice photo when drawn · consecutive picks swap art · budgets animate · You're winning · Pass · Auto Pick · mobile strip · Solo / results images
