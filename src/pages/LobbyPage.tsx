@@ -389,7 +389,7 @@ export function LobbyPage() {
             </button>
             {showAdvanced && (
               <div className="space-y-2 border-t border-white/10 px-4 pb-4 text-sm text-white/50">
-                <p>The Arena · $20 · 5 squad slots · 15s Live Picks · bid-to-zero · max 8</p>
+                <p>The Arena · $20 · 5 squad slots · 30s Live Picks · bid-to-zero · max 8</p>
                 {isHost && (
                   <>
                     <label className="flex items-center gap-2">

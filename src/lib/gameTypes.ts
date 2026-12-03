@@ -395,9 +395,20 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'NOT_READY_FOR_PLAY_AGAIN':
       return { title: 'Play Again is locked.', hint: 'Finish the session before resetting the room.' };
     case 'SESSION_NOT_FINISHED':
-      return { title: 'Session still cooking.', hint: 'Return to lobby is available after the final round.' };
+      return { title: 'This game is still being finalised.', hint: 'Finish results first, then Return to Lobby.' };
+    case 'DUPLICATE_ROUND':
+    case 'START_CONFLICT':
+      return {
+        title: 'Unable to start the game. Please retry.',
+        hint: 'The previous session may still be settling. Wait a second and try Start Game again.',
+      };
+    case 'INVALID_DRAFT_TIMER':
+      return { title: 'Invalid timer setting.', hint: 'Choose 10, 15, 20, 30, 45, or 60 seconds.' };
     default:
-      return { title: 'Something chaotic happened.', hint: 'Try again in a second. If it keeps failing, create a new room.' };
+      return {
+        title: 'Unable to start the game. Please retry.',
+        hint: 'If it keeps failing, wait a moment or ask the host to Return to Lobby again.',
+      };
   }
 }
 
@@ -468,9 +479,16 @@ export function extractRpcError(err: unknown): string {
     'SESSION_COMPLETE',
     'NOT_READY_FOR_PLAY_AGAIN',
     'SESSION_NOT_FINISHED',
+    'DUPLICATE_ROUND',
+    'START_CONFLICT',
+    'INVALID_DRAFT_TIMER',
   ];
   for (const code of known) {
     if (raw.includes(code)) return code;
+  }
+  // Postgres unique_violation when round_number collides (pre-V2.4 bug)
+  if (maybe.code === '23505' || raw.includes('ROUNDS_ROOM_ID_ROUND_NUMBER') || raw.includes('DUPLICATE KEY')) {
+    return 'DUPLICATE_ROUND';
   }
   return maybe.message || 'UNKNOWN';
 }

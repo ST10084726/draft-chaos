@@ -4,6 +4,7 @@ import { ItemImage } from '@/components/ItemImage';
 import { BudgetMeter } from '@/components/game/BudgetMeter';
 import { CountdownRing } from '@/components/game/CountdownRing';
 import { useAuctionState } from '@/hooks/useAuctionState';
+import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
 import { playSfx, unlockAudio } from '@/lib/sfx';
@@ -286,6 +287,9 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
 
   const item = auction.item;
   const blocked = bidBlockedReason(meState);
+  const durationSec = Number(room.settings?.auction_seconds) > 0
+    ? Number(room.settings?.auction_seconds)
+    : AUCTION_DURATION_SECONDS;
 
   const center = (
     <section className="relative rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5">
@@ -301,7 +305,11 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
         </div>
         <div className="relative flex items-center gap-2">
           {auction.status === 'open' && (
-            <CountdownRing endsAt={auction.ends_at} clockOffsetMs={clockOffsetMs} />
+            <CountdownRing
+              endsAt={auction.ends_at}
+              clockOffsetMs={clockOffsetMs}
+              durationSec={durationSec}
+            />
           )}
           <button
             type="button"

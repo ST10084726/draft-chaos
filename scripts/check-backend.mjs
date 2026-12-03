@@ -17,13 +17,13 @@ const sb = createClient(url, key, {
 });
 
 async function probeRpc(name, args) {
-  const { error } = await sb.rpc(name, args);
-  if (!error) return { exists: true, ok: true };
+  const { data, error } = await sb.rpc(name, args);
+  if (!error) return { exists: true, ok: true, data };
   const m = `${error.message ?? ''} ${error.details ?? ''} ${error.code ?? ''}`;
   if (/Could not find the function|PGRST202|does not exist/i.test(m)) {
     return { exists: false, msg: m.slice(0, 140) };
   }
-  return { exists: true, rejected: true, msg: m.slice(0, 180) };
+  return { exists: true, rejected: true, msg: m.slice(0, 180), data: null };
 }
 
 async function tableCount(name) {
@@ -225,9 +225,10 @@ report.checks.rpc = {
   set_auction_preferences: await probeRpc('set_auction_preferences', {
     p_room_id: '00000000-0000-0000-0000-000000000000',
     p_keep_reserve: false,
-    p_auction_seconds: 15,
+    p_auction_seconds: 30,
     p_gives_each: 2,
   }),
+  arena_rules_version: await probeRpc('arena_rules_version', {}),
 };
 
 // RLS: direct writes must fail
@@ -292,6 +293,15 @@ report.checks.arena_v22 = {
   give_disabled: v22,
   msg: giveMsg.slice(0, 120) || null,
 };
+const versionProbe = report.checks.rpc.arena_rules_version;
+const versionRaw = String(versionProbe?.raw ?? versionProbe?.msg ?? '');
+const v24 =
+  Boolean(versionProbe?.exists) &&
+  (/v2\.4/i.test(versionRaw) || versionProbe?.data === 'v2.4' || /v2\.4/i.test(String(versionProbe?.data ?? '')));
+report.checks.arena_v24 = {
+  ready: v24,
+  version: (versionProbe?.data ?? versionRaw.slice(0, 40)) || null,
+};
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
 
@@ -300,6 +310,7 @@ report.ready_for_live_auction = Boolean(
 );
 report.ready_for_live_two_player = report.ready_for_live_auction;
 report.ready_for_arena_v22 = Boolean(report.ready_for_live_auction && v22);
+report.ready_for_arena_v24 = Boolean(report.ready_for_arena_v22 && v24);
 report.summary = {
   anonOk,
   seeded,
@@ -312,6 +323,7 @@ report.summary = {
   simplifyStart,
   v21,
   v22,
+  v24,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -349,6 +361,11 @@ if (!v22) {
     'Apply Arena V2.2 SQL: scripts/SETUP_ARENA_V2_2.sql then scripts/UPDATE_CATEGORY_IMAGES_V2_2.sql. Production merge waits on this.',
   );
 }
+if (!v24) {
+  report.next_steps.push(
+    'Apply Arena V2.4 SQL: scripts/SETUP_ARENA_V2_4.sql (lobby replay + 30s bid timer). Production merge waits on this.',
+  );
+}
 if (!seeded || !playable) {
   report.next_steps.push(
     'category_items is empty — run scripts/SETUP_SEED_AND_REALTIME.sql in SQL Editor, then npm run seed:push (or seed_part2.sql / scripts/seed_items/*.sql).',
@@ -367,4 +384,6 @@ report.notes = [
 ];
 
 console.log(JSON.stringify(report, null, 2));
-process.exit(report.ready_for_live_two_player ? 0 : 2);
+const expect = process.argv.find((a) => a.startsWith('--expect='))?.split('=')[1];
+const gate = expect ? Boolean(report[expect]) : Boolean(report.ready_for_live_two_player);
+process.exit(gate ? 0 : 2);

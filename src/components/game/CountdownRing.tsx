@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
 import { playSfx } from '@/lib/sfx';
 import { remainingSeconds } from '@/lib/auctionClock';
-
-const DEFAULT_DURATION = 15;
 const R = 34;
 const C = 2 * Math.PI * R;
 
 export function CountdownRing({
   endsAt,
   clockOffsetMs = 0,
-  durationSec = DEFAULT_DURATION,
+  durationSec = AUCTION_DURATION_SECONDS,
 }: {
   endsAt: string | null | undefined;
   clockOffsetMs?: number;
