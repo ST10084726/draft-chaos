@@ -15,6 +15,12 @@ Arena multiplayer already defaults to **bid-to-zero** (no reserve) unless Advanc
 - Category start: require `players × 5` **items and unique families**.
 - SQL: `scripts/SETUP_GAMEPLAY_STABILITY_V2_6.sql` (apply manually before merging DB-dependent prod).
 
+## Preview
+
+- Branch: `feature/gameplay-stability-v2.6` @ `6745737`
+- Preview: https://project-9fci2tbuj-syuren187-4330.vercel.app
+- Production (`main` / draft-chaos.vercel.app): **not updated** — waiting on SQL confirmation
+
 ## Apply order
 
 1. Confirm Arena V2.4 + Categories V2.5 already applied.
