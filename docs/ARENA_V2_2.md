@@ -60,10 +60,11 @@ If a binding bid exists and no other eligible competitors remain, the bid settle
 - unit tests: **56** pass  
 - `backend:check`: **`v22: false`** until SQL applied (`ready_for_arena_v22: false`)
 
-## 9. Git
+## 9. Git / preview
 
-- Feature work on **`feature/arena-v2.2`** / **`feature/v2.2-arena`** @ `0f64270`
-- **Do not merge `main` until SQL confirmed**
+- Branches: **`feature/v2.2-arena`** (tracking) and **`feature/arena-v2.2`** @ `ca4ff95`
+- Vercel preview: https://project-l6jy5vnd5-syuren187-4330.vercel.app (Deployment Protection may require Vercel login)
+- Production (`main` / draft-chaos.vercel.app): **not updated** — waiting on your SQL confirmation
 
 ## 10. Manual checklist (after SQL)
 
