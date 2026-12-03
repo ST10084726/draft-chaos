@@ -15,7 +15,7 @@ import {
 import { loadIdentity, saveIdentity } from '@/lib/types';
 import { mapRoomError, type BrainrotIntensity } from '@/lib/gameTypes';
 import { GamePhaseRouter } from '@/components/game/GamePhaseRouter';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY } from '@/data/categories';
+import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
 
 export function LobbyPage() {
   const { code = '' } = useParams();
@@ -165,11 +165,9 @@ export function LobbyPage() {
   };
 
   const filteredCats = useMemo(() => {
-    const q = catQuery.trim().toLowerCase();
     return CATEGORY_LIBRARY.filter((c) => {
       if (catGroup !== 'All' && c.group !== catGroup) return false;
-      if (!q) return true;
-      return c.name.toLowerCase().includes(q) || c.slug.includes(q);
+      return categoryMatchesQuery(c, catQuery);
     });
   }, [catQuery, catGroup]);
 

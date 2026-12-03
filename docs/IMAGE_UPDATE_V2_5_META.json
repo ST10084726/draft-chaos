@@ -1,0 +1,277 @@
+{
+  "generated_at": "2026-12-03T10:15:19.759Z",
+  "attempted": 330,
+  "matched": 270,
+  "miss_count": 60,
+  "coverage_prepared_pct": 81.8,
+  "by_category": {
+    "marvel-characters": {
+      "attempted": 70,
+      "matched": 60,
+      "items": 70
+    },
+    "dc-characters": {
+      "attempted": 65,
+      "matched": 55,
+      "items": 65
+    },
+    "marvel-vs-dc-superheroes": {
+      "attempted": 64,
+      "matched": 63,
+      "items": 64
+    },
+    "world-of-westeros": {
+      "attempted": 68,
+      "matched": 45,
+      "items": 68
+    },
+    "star-wars-characters": {
+      "attempted": 63,
+      "matched": 47,
+      "items": 63
+    }
+  },
+  "misses": [
+    {
+      "slug": "marvel-characters",
+      "name": "Winter Soldier"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Drax"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Mantis"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Iceman"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Colossus"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Psylocke"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Elektra"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Jessica Jones"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Luke Cage"
+    },
+    {
+      "slug": "marvel-characters",
+      "name": "Ultron"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Aquaman"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Constantine"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Hawkgirl"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Static"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Booster Gold"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Deathstroke"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Darkseid"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Poison Ivy"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "Brainiac"
+    },
+    {
+      "slug": "dc-characters",
+      "name": "General Zod"
+    },
+    {
+      "slug": "marvel-vs-dc-superheroes",
+      "name": "Constantine"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "The Hound"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Barristan Selmy"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Bronn"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Grey Worm"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Missandei"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Yara Greyjoy"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Aemond Targaryen"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Otto Hightower"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Rhaenys Targaryen (The Queen Who Never Was)"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Harwin Strong"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Larys Strong"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Baela Targaryen"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Hugh Hammer"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Ulf the White"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Duncan the Tall"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Baelor Breakspear"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Aerion Brightflame"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Maekar Targaryen"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Lyonel Baratheon"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Steffon Fossoway"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Raymun Fossoway"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Tanselle"
+    },
+    {
+      "slug": "world-of-westeros",
+      "name": "Ser Arlan of Pennytree"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Princess Leia"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Han Solo"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Captain Rex"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "General Grievous"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Chopper"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Cassian Andor"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "BB-8"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "R2-D2"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Kit Fisto"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Plo Koon"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Aayla Secura"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Darth Revan"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Bastila Shan"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Canderous Ordo"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Fennec Shand"
+    },
+    {
+      "slug": "star-wars-characters",
+      "name": "Paz Vizsla"
+    }
+  ],
+  "note": "Prepared only. Apply SETUP then UPDATE. image_verified remains false pending licence review."
+}

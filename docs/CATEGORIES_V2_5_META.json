@@ -1,0 +1,97 @@
+{
+  "generated_at": "2026-12-03T09:44:26.780Z",
+  "categories": [
+    {
+      "slug": "marvel-characters",
+      "items": 70,
+      "families": 70,
+      "cheapest5": 5
+    },
+    {
+      "slug": "dc-characters",
+      "items": 65,
+      "families": 65,
+      "cheapest5": 5
+    },
+    {
+      "slug": "marvel-vs-dc-superheroes",
+      "items": 64,
+      "families": 64,
+      "cheapest5": 5
+    },
+    {
+      "slug": "world-of-westeros",
+      "items": 68,
+      "families": 68,
+      "cheapest5": 5
+    },
+    {
+      "slug": "star-wars-characters",
+      "items": 63,
+      "families": 63,
+      "cheapest5": 5
+    }
+  ],
+  "catalog": [
+    {
+      "slug": "marvel-characters",
+      "count": 70,
+      "aliases": [
+        "marvel",
+        "mcu",
+        "avengers",
+        "x-men",
+        "guardians"
+      ]
+    },
+    {
+      "slug": "dc-characters",
+      "count": 65,
+      "aliases": [
+        "dc",
+        "dceu",
+        "batman",
+        "justice league",
+        "superman"
+      ]
+    },
+    {
+      "slug": "marvel-vs-dc-superheroes",
+      "count": 64,
+      "aliases": [
+        "superheroes",
+        "marvel vs dc",
+        "crossover",
+        "justice league",
+        "avengers"
+      ]
+    },
+    {
+      "slug": "world-of-westeros",
+      "count": 68,
+      "aliases": [
+        "game of thrones",
+        "got",
+        "house of the dragon",
+        "hotd",
+        "westeros",
+        "a knight of the seven kingdoms",
+        "akotsk",
+        "dunk and egg"
+      ]
+    },
+    {
+      "slug": "star-wars-characters",
+      "count": 63,
+      "aliases": [
+        "star wars",
+        "jedi",
+        "sith",
+        "mandalorian",
+        "clone wars",
+        "ahsoka",
+        "andor"
+      ]
+    }
+  ]
+}

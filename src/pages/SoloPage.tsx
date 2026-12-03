@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Home, Loader2, RotateCcw, Share2, Shuffle, SkipForward, Dices } from 'lucide-react';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY, type CategoryDef } from '@/data/categories';
+import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery, type CategoryDef } from '@/data/categories';
 import { DraftCard } from '@/components/game/DraftCard';
 import { CountdownBar } from '@/components/game/CountdownBar';
 import { MemeToast } from '@/components/game/MemeToast';
@@ -67,11 +67,9 @@ export function SoloPage() {
   const feedback = draft?.completed ? soloFeedbackLine(draft) : '';
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return CATEGORY_LIBRARY.filter((c) => {
       if (group !== 'All' && c.group !== group) return false;
-      if (!q) return true;
-      return c.name.toLowerCase().includes(q) || c.slug.includes(q) || c.description.toLowerCase().includes(q);
+      return categoryMatchesQuery(c, query);
     });
   }, [group, query]);
 

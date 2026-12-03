@@ -1,12 +1,14 @@
 export type CategoryGroup =
   | 'Football'
   | 'Celebrities'
+  | 'Comics & Superheroes'
   | 'Entertainment'
   | 'Disney'
   | 'Animation'
   | 'Nostalgia'
   | 'Anime'
   | 'Gaming'
+  | 'Fantasy & Sci-Fi'
   | 'Wrestling'
   | 'Music'
   | 'Food'
@@ -23,18 +25,22 @@ export interface CategoryDef {
   group: CategoryGroup;
   accent: 'lime' | 'grape' | 'punch';
   memes?: string[];
+  /** Optional search aliases (MCU, GOT, Jedi, …) */
+  aliases?: string[];
   items: string[];
 }
 
 export const CATEGORY_GROUPS: CategoryGroup[] = [
   'Football',
   'Celebrities',
+  'Comics & Superheroes',
   'Entertainment',
   'Disney',
   'Animation',
   'Nostalgia',
   'Anime',
   'Gaming',
+  'Fantasy & Sci-Fi',
   'Wrestling',
   'Music',
   'Food',
@@ -42,6 +48,16 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   'South African',
   'Random & Chaotic',
 ];
+
+export function categoryMatchesQuery(cat: CategoryDef, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (cat.name.toLowerCase().includes(q)) return true;
+  if (cat.slug.includes(q)) return true;
+  if (cat.description.toLowerCase().includes(q)) return true;
+  if (cat.group.toLowerCase().includes(q)) return true;
+  return (cat.aliases ?? []).some((a) => a.toLowerCase().includes(q) || q.includes(a.toLowerCase()));
+}
 
 export const DEFAULT_MEMES = [
   'Bro is NOT cooking.',
@@ -718,6 +734,121 @@ export const CATEGORY_LIBRARY: CategoryDef[] = [
       'Skyf', 'Dop', 'Takkie', 'Lokshin', 'Sho',
     ],
   },
+  {
+    slug: 'marvel-characters',
+    name: 'Marvel Characters',
+    emoji: '🦸',
+    description: 'Avengers, X-Men, Guardians and multiverse menace on a $20 budget.',
+    objective: 'Build the ultimate Marvel team.',
+    group: 'Comics & Superheroes',
+    accent: 'grape',
+    aliases: ['marvel', 'mcu', 'avengers', 'x-men', 'guardians'],
+    items: [
+      'Iron Man', 'Captain America', 'Thor', 'Hulk', 'Black Widow', 'Hawkeye', 'Spider-Man',
+      'Doctor Strange', 'Scarlet Witch', 'Vision', 'Falcon', 'Winter Soldier', 'Black Panther',
+      'Shuri', 'Okoye', 'Ant-Man', 'Wasp', 'Captain Marvel', 'Nick Fury', 'War Machine',
+      'Star-Lord', 'Gamora', 'Drax', 'Rocket Raccoon', 'Groot', 'Nebula', 'Mantis',
+      'Wolverine', 'Deadpool', 'Storm', 'Jean Grey', 'Cyclops', 'Professor X', 'Beast',
+      'Nightcrawler', 'Rogue', 'Gambit', 'Iceman', 'Colossus', 'Psylocke',
+      'Mr. Fantastic', 'Invisible Woman', 'Human Torch', 'The Thing', 'Silver Surfer',
+      'Sentry', 'Ghost Rider', 'Moon Knight', 'Daredevil', 'Punisher', 'Elektra',
+      'Jessica Jones', 'Luke Cage', 'Iron Fist', 'Shang-Chi', 'Ms. Marvel', 'She-Hulk',
+      'Thanos', 'Doctor Doom', 'Magneto', 'Loki', 'Venom', 'Galactus', 'Ultron',
+      'Green Goblin', 'Kingpin', 'Killmonger', 'Hela', 'Kang the Conqueror', 'Mystique',
+    ],
+  },
+  {
+    slug: 'dc-characters',
+    name: 'DC Characters',
+    emoji: '🦇',
+    description: 'Justice League icons and Gotham nightmares on a tight budget.',
+    objective: 'Build the ultimate DC team.',
+    group: 'Comics & Superheroes',
+    accent: 'punch',
+    aliases: ['dc', 'dceu', 'batman', 'justice league', 'superman'],
+    items: [
+      'Batman', 'Superman', 'Wonder Woman', 'The Flash', 'Aquaman', 'Green Lantern', 'Cyborg',
+      'Martian Manhunter', 'Nightwing', 'Red Hood', 'Robin (Damian Wayne)', 'Batgirl', 'Oracle',
+      'Catwoman', 'Huntress', 'Shazam', 'Doctor Fate', 'Constantine', 'Zatanna', 'Hawkman',
+      'Hawkgirl', 'Green Arrow', 'Black Canary', 'Supergirl', 'Superboy', 'Raven', 'Starfire',
+      'Beast Boy', 'Cyborg (Teen Titans)', 'Static', 'Blue Beetle', 'Booster Gold', 'Plastic Man',
+      'Atom', 'Firestorm', 'Vixen', 'Swamp Thing', 'Spectre', 'Joker', 'Harley Quinn',
+      'Deathstroke', 'Darkseid', 'Doomsday', 'Lex Luthor', 'Black Adam', 'Reverse Flash',
+      'Bane', 'Scarecrow', 'Two-Face', 'Penguin', 'Riddler', "Ra's al Ghul", 'Talia al Ghul',
+      'Poison Ivy', 'Mr. Freeze', 'Sinestro', 'Cheetah', 'Ares', 'Brainiac', 'General Zod',
+      'Steppenwolf', 'Amanda Waller', 'Peacemaker', 'Bloodsport', 'King Shark',
+    ],
+  },
+  {
+    slug: 'marvel-vs-dc-superheroes',
+    name: 'Superheroes: Marvel vs DC',
+    emoji: '⚡',
+    description: 'Heroes only. Marvel and DC share one auction floor.',
+    objective: 'Assemble the strongest superhero team across both universes.',
+    group: 'Comics & Superheroes',
+    accent: 'lime',
+    aliases: ['superheroes', 'marvel vs dc', 'crossover', 'justice league', 'avengers'],
+    items: [
+      'Iron Man', 'Captain America', 'Thor', 'Hulk', 'Spider-Man', 'Doctor Strange', 'Black Panther',
+      'Captain Marvel', 'Wolverine', 'Storm', 'Jean Grey', 'Professor X', 'Deadpool', 'Star-Lord',
+      'Gamora', 'Groot', 'Rocket Raccoon', 'Ant-Man', 'Wasp', 'Scarlet Witch', 'Vision',
+      'Black Widow', 'Hawkeye', 'Shang-Chi', 'Ms. Marvel', 'She-Hulk', 'Daredevil', 'Ghost Rider',
+      'Silver Surfer', 'Mr. Fantastic', 'Invisible Woman', 'The Thing',
+      'Batman', 'Superman', 'Wonder Woman', 'The Flash', 'Aquaman', 'Green Lantern', 'Cyborg',
+      'Nightwing', 'Batgirl', 'Shazam', 'Doctor Fate', 'Zatanna', 'Green Arrow', 'Black Canary',
+      'Supergirl', 'Martian Manhunter', 'Hawkman', 'Hawkgirl', 'Raven', 'Starfire', 'Beast Boy',
+      'Blue Beetle', 'Static', 'Constantine', 'Red Hood', 'Catwoman', 'Swamp Thing', 'Booster Gold',
+      'Plastic Man', 'Vixen', 'Firestorm', 'Atom',
+    ],
+  },
+  {
+    slug: 'world-of-westeros',
+    name: 'The World of Westeros',
+    emoji: '🐉',
+    description: 'Game of Thrones, House of the Dragon and Dunk & Egg collide.',
+    objective: 'Assemble a team capable of conquering the Seven Kingdoms.',
+    group: 'Fantasy & Sci-Fi',
+    accent: 'punch',
+    aliases: ['game of thrones', 'got', 'house of the dragon', 'hotd', 'westeros', 'a knight of the seven kingdoms', 'akotsk'],
+    items: [
+      'Jon Snow', 'Daenerys Targaryen', 'Tyrion Lannister', 'Jaime Lannister', 'Cersei Lannister',
+      'Arya Stark', 'Sansa Stark', 'Ned Stark', 'Robb Stark', 'Catelyn Stark', 'Bran Stark',
+      'Robert Baratheon', 'Stannis Baratheon', 'Renly Baratheon', 'Oberyn Martell', 'Tywin Lannister',
+      'The Hound', 'The Mountain', 'Brienne of Tarth', 'The Night King', 'Khal Drogo',
+      'Barristan Selmy', 'Bronn', 'Jorah Mormont', 'Samwell Tarly', 'Margaery Tyrell', 'Olenna Tyrell',
+      'Petyr Baelish', 'Varys', 'Melisandre', 'Davos Seaworth', 'Tormund Giantsbane', 'Ygritte',
+      'Grey Worm', 'Missandei', 'Theon Greyjoy', 'Yara Greyjoy', 'Joffrey Baratheon',
+      'Daemon Targaryen', 'Rhaenyra Targaryen', 'Aemond Targaryen', 'Aegon II Targaryen',
+      'Alicent Hightower', 'Viserys I Targaryen', 'Otto Hightower', 'Criston Cole', 'Corlys Velaryon',
+      'Rhaenys Targaryen (The Queen Who Never Was)', 'Helaena Targaryen', 'Jacaerys Velaryon',
+      'Harwin Strong', 'Larys Strong', 'Baela Targaryen', 'Rhaena Targaryen (HOTD)', 'Mysaria',
+      'Hugh Hammer', 'Ulf the White', 'Duncan the Tall', 'Egg (Aegon V Targaryen)', 'Baelor Breakspear',
+      'Aerion Brightflame', 'Maekar Targaryen', 'Daeron Targaryen (AKOTSK)', 'Lyonel Baratheon',
+      'Steffon Fossoway', 'Raymun Fossoway', 'Tanselle', 'Ser Arlan of Pennytree',
+    ],
+  },
+  {
+    slug: 'star-wars-characters',
+    name: 'Star Wars Characters',
+    emoji: '🌌',
+    description: 'Jedi, Sith, rebels and bounty hunters across every era.',
+    objective: 'Assemble the ultimate squad to dominate the galaxy.',
+    group: 'Fantasy & Sci-Fi',
+    accent: 'lime',
+    aliases: ['star wars', 'jedi', 'sith', 'mandalorian', 'clone wars', 'ahsoka', 'andor'],
+    items: [
+      'Darth Vader', 'Luke Skywalker', 'Princess Leia', 'Han Solo', 'Chewbacca', 'Obi-Wan Kenobi',
+      'Yoda', 'Darth Sidious', 'Darth Maul', 'Count Dooku', 'Mace Windu', 'Qui-Gon Jinn',
+      'Padmé Amidala', 'Ahsoka Tano', 'Captain Rex', 'General Grievous', 'Jango Fett', 'Boba Fett',
+      'Din Djarin', 'Grogu', 'Bo-Katan Kryze', 'Cara Dune', 'Greef Karga', 'Moff Gideon',
+      'Grand Admiral Thrawn', 'Ezra Bridger', 'Kanan Jarrus', 'Hera Syndulla', 'Sabine Wren', 'Chopper',
+      'Cassian Andor', 'Jyn Erso', 'K-2SO', 'Chirrut Îmwe', 'Baze Malbus', 'Director Krennic',
+      'Rey', 'Kylo Ren', 'Finn', 'Poe Dameron', 'BB-8', 'R2-D2', 'C-3PO', 'Lando Calrissian',
+      'Admiral Ackbar', 'Mon Mothma', 'Saw Gerrera', 'Asajj Ventress', 'Cad Bane', 'Savage Opress',
+      'Kit Fisto', 'Plo Koon', 'Aayla Secura', 'Shaak Ti', 'Darth Revan', 'Bastila Shan', 'HK-47',
+      'Canderous Ordo', 'Grand Moff Tarkin', 'IG-11', 'Fennec Shand', 'Paz Vizsla', 'The Armorer',
+    ],
+  },
 ];
 
 // Cards that share a family key cannot be drafted together in one lineup.
@@ -747,4 +878,9 @@ export const ITEM_FAMILIES: Record<string, string> = {
   'Blossom (PPG)': 'Blossom',
   'Bubbles (PPG)': 'Bubbles',
   'Buttercup (PPG)': 'Buttercup',
+  // Star Wars identity families
+  'Darth Vader': 'anakin-skywalker',
+  'Anakin Skywalker': 'anakin-skywalker',
+  'Darth Sidious': 'palpatine',
+  'Emperor Palpatine': 'palpatine',
 };

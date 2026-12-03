@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY } from '@/data/categories';
+import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
 import type { CategoryNomination, Room, RoomPlayer } from '@/lib/gameTypes';
 import { CountdownBar } from '@/components/game/CountdownBar';
 import { Search } from 'lucide-react';
@@ -63,9 +63,7 @@ export function NominationPhase({
     return CATEGORY_LIBRARY.filter((c) => {
       if (room.no_repeat_categories !== false && used.has(c.slug)) return false;
       if (group !== 'All' && c.group !== group) return false;
-      if (!query.trim()) return true;
-      const q = query.toLowerCase();
-      return c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q) || c.description.toLowerCase().includes(q);
+      return categoryMatchesQuery(c, query);
     });
   }, [group, query, room.no_repeat_categories, room.used_category_slugs]);
 
