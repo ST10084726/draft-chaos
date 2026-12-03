@@ -62,7 +62,7 @@ If a binding bid exists and no other eligible competitors remain, the bid settle
 
 ## 9. Git / preview
 
-- Branches: **`feature/v2.2-arena`** (tracking) and **`feature/arena-v2.2`** @ `ca4ff95`
+- Branches: **`feature/v2.2-arena`** (tracking) and **`feature/arena-v2.2`** @ `bc13376`
 - Vercel preview: https://project-l6jy5vnd5-syuren187-4330.vercel.app (Deployment Protection may require Vercel login)
 - Production (`main` / draft-chaos.vercel.app): **not updated** — waiting on your SQL confirmation
 
