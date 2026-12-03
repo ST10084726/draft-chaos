@@ -36,11 +36,13 @@ function SquadPanel({
   role,
   dense = false,
   highlightPickId,
+  categorySlug,
 }: {
   squad: SquadView;
   role: 'you' | 'opponent' | 'player';
   dense?: boolean;
   highlightPickId?: string | null;
+  categorySlug?: string | null;
 }) {
   const slots = Array.from({ length: SQUAD_SIZE }, (_, i) => squad.picks.find((p) => p.slot_index === i) ?? null);
   const roleLabel = role === 'you' ? 'Your Squad' : role === 'opponent' ? 'Opponent' : 'Squad';
@@ -91,6 +93,7 @@ function SquadPanel({
                     itemId={pick.category_item_id}
                     name={pick.item_name}
                     imageUrl={pick.image_url}
+                    categorySlug={categorySlug}
                     size={dense ? 'sm' : 'md'}
                     rounded="lg"
                   />
@@ -170,6 +173,7 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const auction = state?.auction;
   const meState = state?.me;
   const friendly = error ? mapRoomError(error) : null;
+  const categorySlug = round.selected_category_slug ?? null;
   const squads = useMemo(() => state?.squads ?? [], [state?.squads]);
 
   const meSquad = useMemo(() => squads.find((s) => s.is_self), [squads]);
@@ -389,6 +393,7 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
               itemId={item.id}
               name={item.name}
               imageUrl={item.image_url}
+              categorySlug={categorySlug}
               size="portrait"
               priority
               rounded="2xl"
@@ -504,10 +509,22 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     <div className="mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 sm:px-3">
       {twoPlayer ? (
         <div className="hidden gap-3 lg:grid lg:grid-cols-[minmax(0,0.27fr)_minmax(0,0.46fr)_minmax(0,0.27fr)]">
-          {meSquad && <SquadPanel squad={meSquad} role="you" highlightPickId={highlightPickId} />}
+          {meSquad && (
+            <SquadPanel
+              squad={meSquad}
+              role="you"
+              highlightPickId={highlightPickId}
+              categorySlug={categorySlug}
+            />
+          )}
           {center}
           {others[0] && (
-            <SquadPanel squad={others[0]} role="opponent" highlightPickId={highlightPickId} />
+            <SquadPanel
+              squad={others[0]}
+              role="opponent"
+              highlightPickId={highlightPickId}
+              categorySlug={categorySlug}
+            />
           )}
         </div>
       ) : (
@@ -520,6 +537,7 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
                 role={s.is_self ? 'you' : 'player'}
                 dense
                 highlightPickId={highlightPickId}
+                categorySlug={categorySlug}
               />
             ))}
           </div>
@@ -556,6 +574,7 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
               role={s.is_self ? 'you' : 'player'}
               dense
               highlightPickId={highlightPickId}
+              categorySlug={categorySlug}
             />
           ))}
         </div>

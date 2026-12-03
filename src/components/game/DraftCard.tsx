@@ -7,6 +7,7 @@ interface Props {
   card: DraftCardView;
   categoryEmoji?: string;
   categoryName?: string;
+  categorySlug?: string | null;
   buyHint?: boolean;
   skipHint?: boolean;
   flash?: 'buy' | 'skip' | null;
@@ -17,6 +18,7 @@ export function DraftCard({
   card,
   categoryEmoji,
   categoryName,
+  categorySlug,
   buyHint,
   skipHint,
   flash,
@@ -60,6 +62,7 @@ export function DraftCard({
               name={card.name}
               imageUrl={card.image_url}
               emoji={categoryEmoji}
+              categorySlug={categorySlug}
               size="xl"
             />
           </div>

@@ -10,6 +10,8 @@ interface ItemImageProps {
   imageUrl?: string | null;
   emoji?: string;
   attribution?: string | null;
+  /** Category slug enables canonical registry overrides for missing/unsafe URLs */
+  categorySlug?: string | null;
   size?: ItemImageSize;
   className?: string;
   imgClassName?: string;
@@ -41,6 +43,7 @@ export function ItemImage({
   imageUrl,
   emoji = '◆',
   attribution,
+  categorySlug,
   size = 'md',
   className = '',
   imgClassName = '',
@@ -49,19 +52,19 @@ export function ItemImage({
 }: ItemImageProps) {
   const reactId = useId();
   const fallback = fallbackImageDataUri(name, emoji);
-  const resolved = resolveItemImage({ name, imageUrl, emoji });
+  const resolved = resolveItemImage({ name, imageUrl, emoji, categorySlug, preferRegistry: true });
   const [src, setSrc] = useState(resolved);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}`;
+  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}|${categorySlug ?? ''}`;
 
   useEffect(() => {
     setFailed(false);
     setLoaded(false);
-    setSrc(resolveItemImage({ name, imageUrl, emoji }));
-  }, [identity, name, imageUrl, emoji]);
+    setSrc(resolveItemImage({ name, imageUrl, emoji, categorySlug, preferRegistry: true }));
+  }, [identity, name, imageUrl, emoji, categorySlug]);
 
-  const showSkeleton = Boolean(imageUrl) && !failed && !loaded;
+  const showSkeleton = Boolean(imageUrl || categorySlug) && !failed && !loaded && !src.startsWith('data:');
 
   return (
     <div className={`relative shrink-0 overflow-hidden ${SIZE_CLASS[size]} ${className}`}>

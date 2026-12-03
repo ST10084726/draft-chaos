@@ -35,6 +35,7 @@ import {
   SOLO_BUDGET,
   SOLO_PROTECTED_PASSES,
 } from '@/lib/soloDraft';
+import { fetchCategoryImageMap } from '@/lib/catalogImages';
 import { soloDraftAchievements, soloFeedbackLine } from '@/lib/soloAchievements';
 import { shareSoloDraft } from '@/lib/shareSoloDraft';
 
@@ -114,6 +115,25 @@ export function SoloPage() {
         : null,
     );
     setPhase('draft');
+    void (async () => {
+      try {
+        const imageMap = await fetchCategoryImageMap(cat.slug);
+        setDraft((prev) => {
+          if (!prev || prev.categorySlug !== cat.slug || prev.index > 0 || prev.picks.length > 0) {
+            return prev;
+          }
+          return {
+            ...prev,
+            deck: prev.deck.map((card) => ({
+              ...card,
+              image_url: imageMap.get(card.name) ?? card.image_url ?? null,
+            })),
+          };
+        });
+      } catch {
+        /* keep registry/neutral fallbacks via ItemImage */
+      }
+    })();
   };
 
   const startFromMethod = () => {
@@ -465,6 +485,7 @@ export function SoloPage() {
                     }}
                     categoryEmoji={category.emoji}
                     categoryName={category.name}
+                    categorySlug={category.slug}
                     buyHint={buyHint}
                     skipHint={skipHint}
                     flash={flash}

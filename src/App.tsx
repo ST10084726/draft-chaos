@@ -8,15 +8,17 @@ import { JoinRoomPage } from '@/pages/JoinRoomPage';
 import { LobbyPage } from '@/pages/LobbyPage';
 import { SoloPage } from '@/pages/SoloPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
+import { ImageAuditPage } from '@/pages/dev/ImageAuditPage';
 
 function App() {
   const { pathname } = useLocation();
   const inRoom = pathname.startsWith('/room/');
+  const isDevAudit = import.meta.env.DEV && pathname.startsWith('/dev/');
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
-      {!inRoom && <MessageTicker />}
+      {!isDevAudit && <Navbar />}
+      {!inRoom && !isDevAudit && <MessageTicker />}
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -26,6 +28,9 @@ function App() {
           <Route path="/join" element={<JoinRoomPage />} />
           <Route path="/join/:code" element={<JoinRoomPage />} />
           <Route path="/room/:code" element={<LobbyPage />} />
+          {import.meta.env.DEV ? (
+            <Route path="/dev/image-audit" element={<ImageAuditPage />} />
+          ) : null}
           <Route path="*" element={<PlaceholderPage title="404" emoji="🌀" blurb="This page drifted out of bounds." />} />
         </Routes>
       </main>

@@ -1,3 +1,5 @@
+import { resolveCatalogImage } from '@/data/imageRegistry';
+
 /** Deterministic accent palette for emoji/gradient fallbacks (no external image host required). */
 const FALLBACK_PALETTES = [
   ['#1C1C27', '#B8F02A'],
@@ -56,9 +58,17 @@ export function resolveItemImage(options: {
   name: string;
   imageUrl?: string | null;
   emoji?: string;
+  categorySlug?: string | null;
+  preferRegistry?: boolean;
 }): string {
-  if (options.imageUrl && options.imageUrl.trim().length > 0) {
-    return options.imageUrl.trim();
+  const catalog = resolveCatalogImage({
+    categorySlug: options.categorySlug,
+    name: options.name,
+    imageUrl: options.imageUrl,
+    preferRegistry: options.preferRegistry,
+  });
+  if (catalog && catalog.trim().length > 0) {
+    return catalog.trim();
   }
   return fallbackImageDataUri(options.name, options.emoji ?? '🎲');
 }

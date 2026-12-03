@@ -287,6 +287,7 @@ export function DraftBoard({ room, round, me, onRoomRefresh }: Props) {
                       card={card}
                       categoryEmoji={cat?.emoji}
                       categoryName={cat?.name}
+                      categorySlug={round.selected_category_slug}
                       buyHint={buyHint}
                       skipHint={skipHint}
                       flash={flash}

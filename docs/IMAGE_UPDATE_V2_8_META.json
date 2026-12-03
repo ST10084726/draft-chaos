@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-03T12:33:28.881Z",
+  "stats": {
+    "cleared": 87,
+    "anilist": 23,
+    "overrides": 9,
+    "skipped": 73
+  },
+  "update_count": 113,
+  "outPath": "scripts/UPDATE_CATALOG_IMAGES_V2_8.sql",
+  "notes": [
+    "AniList fills are provisional — licence review required for redistribution.",
+    "Tekken/Westeros/Star Wars may remain missing when no authorised individual image exists.",
+    "Declan Rice already had a correct Wikimedia portrait — left unchanged unless flagged."
+  ]
+}

@@ -74,7 +74,11 @@ export function pickDraftTitle(budgetRemaining: number, timedOut: boolean): stri
   return 'Aura Farming FC';
 }
 
-export function buildSoloDeck(category: CategoryDef, seed = `${category.slug}-${Date.now()}`): DraftCard[] {
+export function buildSoloDeck(
+  category: CategoryDef,
+  seed = `${category.slug}-${Date.now()}`,
+  imageMap?: Map<string, string | null>,
+): DraftCard[] {
   const prices = assignBalancedPrices(category.items);
   const cards: DraftCard[] = category.items.map((name, i) => {
     const price = prices.get(name) ?? 1;
@@ -85,7 +89,7 @@ export function buildSoloDeck(category: CategoryDef, seed = `${category.slug}-${
       family: null,
       description: humorousBlurb(name, price, category),
       meme_tag: priceTagFor(price),
-      image_url: null,
+      image_url: imageMap?.get(name) ?? null,
     };
   });
   return shuffleDeck(cards, seed);
@@ -107,11 +111,14 @@ export function randomCategory(exclude?: string): CategoryDef {
   return pool[Math.floor(Math.random() * pool.length)] ?? CATEGORY_LIBRARY[0];
 }
 
-export function startSoloDraft(categorySlug: string): SoloDraftState {
+export function startSoloDraft(
+  categorySlug: string,
+  imageMap?: Map<string, string | null>,
+): SoloDraftState {
   const cat = categoryBySlug(categorySlug) ?? CATEGORY_LIBRARY[0];
   return {
     categorySlug: cat.slug,
-    deck: buildSoloDeck(cat),
+    deck: buildSoloDeck(cat, `${cat.slug}-${Date.now()}`, imageMap),
     index: 0,
     budget: SOLO_BUDGET,
     picks: [],
