@@ -301,6 +301,24 @@ export const UNSAFE_IMAGE_URL_SNIPPETS = [
   'Kimberly_Kane',
   'Major_Konoha',
   'Cosplay_of_Ainz_Ooal_Gown',
+  'Irresistiblebliss',
+  'Blackpink_%26_Selena_Gomez_-_Ice_Cream',
+  'Duncan_Curry_CDV',
+  'Fitzgerald',
+  'Kota_Kinabalu',
+  'Dave_Abbruzzese',
+  'Smiley.svg',
+  'Recreational_Walkie_Talkies',
+  'Aponogeton_distachyos',
+  'RiceLakeSunset',
+  'Chicken_BBQ.jpg',
+  'Doritos_Logo',
+  'Cheetos_logo',
+  'Pringles_2021',
+  'Lay%27s_2025',
+  'Twix_brand_logo',
+  'Simba_Chips_logo',
+  'Ouma_rusks_logo',
 ] as const;
 
 export function isUnsafeCatalogImageUrl(url: string | null | undefined): boolean {
@@ -320,7 +338,13 @@ const FRANCHISE_BY_SLUG: Record<string, string> = {
   'tekken-characters': 'tekken',
   'world-of-westeros': 'westeros',
   'star-wars-characters': 'star-wars',
+  'fast-food': 'food',
+  snacks: 'food',
+  'south-african-food': 'food',
 };
+
+import { FOOD_IMAGE_REGISTRY } from '@/data/foodImageRegistry';
+Object.assign(IMAGE_REGISTRY, FOOD_IMAGE_REGISTRY);
 
 export function franchiseForCategory(slug: string): string {
   return FRANCHISE_BY_SLUG[slug] ?? slug;

@@ -1,0 +1,91 @@
+const pages = [
+  'Soft_serve',
+  'Ice_cream_cone',
+  'French_fries',
+  'Chili_cheese_fries',
+  'Fish_and_chips',
+  'Fried_chicken',
+  'Chicken_sandwich',
+  'Cheeseburger',
+  'Churro',
+  'Falafel',
+  'Pizza',
+  'Pork_ribs',
+  'Slider_(sandwich)',
+  'Jerky',
+  'Chocolate_brownie',
+  'Granola',
+  'Gummy_candy',
+  'Instant_noodle',
+  'Kit_Kat',
+  'Nachos',
+  'Oreos',
+  'Rice_Krispies',
+  'Trail_mix',
+  'Skittles_(confectionery)',
+  'Potato_chip',
+  'Cheetos',
+  'Pringles',
+  'Doritos',
+  'Rice_cake',
+  'Boerewors',
+  'T-bone_steak',
+  'Gatsby_(sandwich)',
+  'Bunny_chow',
+  'Samosa',
+  'Pap_(food)',
+  'Koeksister',
+  'Malva_pudding',
+  'Melktert',
+  'Vetkoek',
+  'Poutine',
+  'Quesadilla',
+  'Burrito',
+  'Corn_dog',
+  'Onion_ring',
+  'Hot_dog',
+  'Milkshake',
+  'Donut',
+  'Apple_pie',
+  'Garlic_bread',
+  'Philly_cheesesteak',
+  'Shawarma',
+  'Taco',
+  'Whopper',
+  'Big_Mac',
+  'McFlurry',
+  'Filet-O-Fish',
+  'Buffalo_wing',
+  'Pretzel',
+  'Marshmallow',
+  'Popcorn',
+  'Peanut',
+  'Snickers',
+  'Twix',
+  'M&M\'s',
+  'Chakalaka',
+  'Bobotie',
+  'Potjiekos',
+  'Biltong',
+  'Droëwors',
+];
+
+async function summary(title) {
+  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return { title, status: res.status };
+  const j = await res.json();
+  return {
+    title,
+    page: j.title,
+    thumb: j.thumbnail?.source ?? null,
+    original: j.originalimage?.source ?? null,
+    type: j.type,
+  };
+}
+
+for (const t of pages) {
+  const r = await summary(t);
+  console.log(JSON.stringify(r));
+  await new Promise((x) => setTimeout(x, 200));
+}

@@ -53,7 +53,23 @@ export async function postDraftReaction(roundId: string, reactionKey: string) {
     p_reaction_key: reactionKey,
   });
   if (error) throw new Error(extractRpcError(error));
-  return data as DraftStatePayload;
+  // V3.1 SETUP_FINAL_POLISH returns { ok, reaction }; older builds returned draft state.
+  return data as
+    | DraftStatePayload
+    | {
+        ok?: boolean;
+        reaction?: {
+          id: string;
+          room_id: string;
+          round_id: string;
+          room_player_id: string;
+          display_name?: string;
+          avatar?: string | null;
+          reaction_key: string;
+          message: string;
+          created_at: string;
+        };
+      };
 }
 
 export function newClientActionId() {

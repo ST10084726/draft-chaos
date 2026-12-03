@@ -40,9 +40,9 @@ test('V2.9 autofill never charges catalog prices', () => {
 });
 
 test('V2.9 draft recap supports multi-squad layouts and formats', () => {
-  assert.match(recap, /THE DRAFT RECAP/);
+  assert.match(recap, /THE CHAOS RECAP/);
   assert.match(recap, /landscape/);
-  assert.match(recap, /square/);
+  assert.match(recap, /portrait/);
   assert.match(recap, /story/);
   assert.match(recap, /layoutGrid/);
   assert.match(recap, /shareOrDownloadBlob/);

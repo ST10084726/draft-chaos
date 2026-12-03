@@ -51,12 +51,15 @@ export function RecapPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <p className="text-xs uppercase tracking-wide text-white/40">Read-only results · Draft Chaos</p>
-      <h1 className="font-display text-4xl uppercase text-lime-300">The Draft Recap</h1>
+      <h1 className="font-display text-4xl uppercase text-lime-300">The Chaos Recap</h1>
       <p className="mt-1 text-lg text-white/80">{payload.category_name}</p>
       {payload.is_draw ? (
-        <p className="mt-2 text-grape-300">Draw</p>
+        <p className="mt-2 text-grape-300">DRAW · JOINT WINNERS</p>
       ) : payload.winner_names?.length ? (
         <p className="mt-2 text-amber-300">Winner: {payload.winner_names.join(' · ')}</p>
+      ) : null}
+      {payload.result_caption ? (
+        <p className="mt-1 text-xs uppercase tracking-wide text-lime-300/80">{payload.result_caption}</p>
       ) : null}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

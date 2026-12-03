@@ -233,6 +233,7 @@ report.checks.rpc = {
   pass_rules_version: await probeRpc('pass_rules_version', {}),
   free_pick_rules_version: await probeRpc('free_pick_rules_version', {}),
   image_rules_version: await probeRpc('image_rules_version', {}),
+  polish_rules_version: await probeRpc('polish_rules_version', {}),
   get_game_recap_share: await probeRpc('get_game_recap_share', { p_token: 'missing' }),
   create_game_recap_share: await probeRpc('create_game_recap_share', {
     p_round_id: '00000000-0000-0000-0000-000000000000',
@@ -348,10 +349,17 @@ report.checks.free_pick_v29 = {
 };
 const imageProbe = report.checks.rpc.image_rules_version;
 const imageData = String(imageProbe?.data ?? imageProbe?.msg ?? '');
-const v30 = Boolean(imageProbe?.exists) && /v3\.0/i.test(imageData);
+const v30 = Boolean(imageProbe?.exists) && /v3\.0|v3\.1/i.test(imageData);
 report.checks.image_v30 = {
   ready: v30,
   version: (imageProbe?.data ?? imageData.slice(0, 40)) || null,
+};
+const polishProbe = report.checks.rpc.polish_rules_version;
+const polishData = String(polishProbe?.data ?? polishProbe?.msg ?? '');
+const v31 = Boolean(polishProbe?.exists) && /v3\.1/i.test(polishData);
+report.checks.polish_v31 = {
+  ready: v31,
+  version: (polishProbe?.data ?? polishData.slice(0, 40)) || null,
 };
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
@@ -366,6 +374,7 @@ report.ready_for_gameplay_v26 = Boolean(report.ready_for_arena_v24 && v26);
 report.ready_for_pass_v27 = Boolean(report.ready_for_gameplay_v26 && v27);
 report.ready_for_free_pick_v29 = Boolean(report.ready_for_pass_v27 && v29);
 report.ready_for_image_v30 = Boolean(report.ready_for_free_pick_v29 && v30);
+report.ready_for_polish_v31 = Boolean(report.ready_for_image_v30 && v31);
 report.summary = {
   anonOk,
   seeded,
@@ -383,6 +392,7 @@ report.summary = {
   v27,
   v29,
   v30,
+  v31,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -438,6 +448,11 @@ if (!v27) {
 if (!v30) {
   report.next_steps.push(
     'Apply Image Reliability V3.0 SQL: scripts/UPDATE_CATALOG_IMAGES_V3_0.sql then scripts/SETUP_IMAGE_RELIABILITY_V3_0.sql. Production merge waits on this.',
+  );
+}
+if (!v31) {
+  report.next_steps.push(
+    'Apply Final Polish V3.1 SQL: scripts/UPDATE_FOOD_IMAGES_V3_1.sql then scripts/SETUP_FINAL_POLISH.sql. Production merge waits on this.',
   );
 }
 if (!seeded || !playable) {

@@ -151,12 +151,17 @@ export function useDraftState(roundId: string | undefined, enabled: boolean) {
       if (!roundId) return;
       try {
         const next = await postDraftReaction(roundId, reactionKey);
-        setState(next);
+        // V3.1 returns { ok, reaction }; older builds returned full draft state.
+        if (next && typeof next === 'object' && 'reactions' in next) {
+          setState(next);
+        } else {
+          await refresh();
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'UNKNOWN');
       }
     },
-    [roundId],
+    [roundId, refresh],
   );
 
   return {

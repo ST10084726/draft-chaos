@@ -11,10 +11,11 @@ import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
 import { ARENA_REACTIONS } from '@/lib/reactions';
-import { postDraftReaction } from '@/lib/draftApi';
+import { reactionCaption, reactionEmoji } from '@/lib/reactionCaptions';
 import { commentaryFor } from '@/lib/chaosCommentary';
 import { loadCommentaryMode, saveCommentaryMode, type CommentaryMode } from '@/lib/commentaryPrefs';
 import { useGameNotifications } from '@/hooks/useGameNotifications';
+import { useRoomReactions } from '@/hooks/useRoomReactions';
 import { playSfx, unlockAudio } from '@/lib/sfx';
 import { leaveRoom } from '@/lib/roomsApi';
 import { useNavigate } from 'react-router-dom';
@@ -156,7 +157,7 @@ function bidBlockedReason(meState: AuctionStatePayload['me'] | undefined): strin
   return null;
 }
 
-export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
+export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props) {
   const navigate = useNavigate();
   const { state, clockOffsetMs, loading, error, pending, bid, pass } = useAuctionState(
     round.id,
@@ -168,9 +169,9 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const [highlightPickId, setHighlightPickId] = useState<string | null>(null);
   const [itemEnterKey, setItemEnterKey] = useState(0);
   const [soldFlash, setSoldFlash] = useState(false);
-  const [reactBusy, setReactBusy] = useState(false);
   const [commentaryMode, setCommentaryMode] = useState<CommentaryMode>(() => loadCommentaryMode());
   const lastPrice = useRef<number | null>(null);
+  const lastReactionId = useRef<string | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
   const lastResolution = useRef<string | null>(null);
   const lastItemId = useRef<string | null>(null);
@@ -188,10 +189,37 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const friendly = error ? mapRoomError(error) : null;
   const categorySlug = round.selected_category_slug ?? null;
   const squads = useMemo(() => state?.squads ?? [], [state?.squads]);
+  const nameByPlayerId = useMemo(() => {
+    const map = new Map<string, { display_name: string; avatar?: string | null }>();
+    for (const p of players) {
+      map.set(p.id, { display_name: p.display_name, avatar: p.avatar });
+    }
+    return map;
+  }, [players]);
+  const {
+    latest: liveReaction,
+    react,
+    busy: reactBusy,
+  } = useRoomReactions({
+    roomId: room.id,
+    roundId: round.id,
+    enabled: true,
+    nameByPlayerId,
+  });
 
   const meSquad = useMemo(() => squads.find((s) => s.is_self), [squads]);
   const others = useMemo(() => squads.filter((s) => !s.is_self), [squads]);
   const twoPlayer = squads.length === 2;
+
+  useEffect(() => {
+    if (!liveReaction || liveReaction.id === lastReactionId.current) return;
+    lastReactionId.current = liveReaction.id;
+    const emoji = reactionEmoji(liveReaction.reactionKey);
+    const line = `${liveReaction.displayName} reacted ${emoji}`;
+    pushNote('reaction', line, `react:${liveReaction.id}`);
+    const cap = reactionCaption(liveReaction.reactionKey, commentaryMode);
+    if (cap) pushNote('ragebait', cap, `react-cap:${liveReaction.id}`);
+  }, [liveReaction, pushNote, commentaryMode]);
 
   const totalSlots = Math.max(1, squads.length) * SQUAD_SIZE;
   const filledSlots = squads.reduce((n, s) => n + s.picks_count, 0);
@@ -610,25 +638,31 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   );
 
   const onReact = async (key: string) => {
-    if (reactBusy) return;
-    setReactBusy(true);
+    unlockAudio();
+    playSfx('click');
     try {
-      await postDraftReaction(round.id, key);
+      await react(key, {
+        roomPlayerId: me.id,
+        displayName: me.display_name,
+        avatar: me.avatar,
+      });
     } catch {
-      /* rate limited / mapped */
-    } finally {
-      window.setTimeout(() => setReactBusy(false), 1200);
+      /* rate limited / mapped — toast not required */
     }
   };
 
   return (
     <div className="mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 sm:px-3">
-      <div className="mb-2 flex justify-center gap-1.5">
+      <div className="mb-2 flex min-h-[2rem] items-center justify-center gap-1.5">
         {ARENA_REACTIONS.map((r) => (
           <button
             key={r.id}
             type="button"
-            className="rounded-lg border border-[#303238] bg-[#17191E] px-2 py-1 text-sm disabled:opacity-50"
+            className={`rounded-lg border border-[#303238] bg-[#17191E] px-2.5 py-1 text-base transition motion-reduce:transition-none disabled:opacity-50 ${
+              liveReaction?.reactionKey === r.id && liveReaction.local
+                ? 'scale-110 border-[#B9F52C]/60'
+                : ''
+            }`}
             disabled={reactBusy}
             title={r.label}
             onClick={() => void onReact(r.id)}

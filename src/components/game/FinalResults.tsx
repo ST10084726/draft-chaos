@@ -30,7 +30,8 @@ interface Props {
 export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }: Props) {
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
-  const [format, setFormat] = useState<RecapFormat>('landscape');
+  const [format, setFormat] = useState<RecapFormat>('portrait');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const top = state.leaderboard[0];
   const winnerLineup = state.lineups.find((l) => l.room_player_id === top?.room_player_id);
   const myAchievements = useMemo(() => computeAchievements(state), [state]);
@@ -55,7 +56,7 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
     playSfx('win');
   }, []);
 
-  const runExport = async (mode: 'all' | 'mine' | 'share' | 'link') => {
+  const runExport = async (mode: 'all' | 'mine' | 'share' | 'link' | 'preview') => {
     setSharing(true);
     setShareNote(null);
     playSfx('click');
@@ -72,18 +73,24 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
         onlyPlayerId: mode === 'mine' ? state.me_room_player_id : null,
       });
       const filename =
-        mode === 'mine' ? `draft-chaos-my-squad-${format}.png` : `draft-chaos-recap-${format}.png`;
+        mode === 'mine' ? `draft-chaos-my-squad-${format}.png` : `chaos-recap-${format}.png`;
+      if (mode === 'preview') {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(URL.createObjectURL(blob));
+        setShareNote('Preview ready.');
+        return;
+      }
       if (mode === 'share') {
         const result = await shareOrDownloadBlob(
           blob,
           filename,
-          'Draft Chaos — The Draft Recap',
-          recapPayload.category_name,
+          'Draft Chaos — The Chaos Recap',
+          `${recapPayload.category_name} · ${recapPayload.result_caption ?? ''}`.trim(),
         );
-        setShareNote(result === 'shared' ? 'Shared recap.' : 'Downloaded recap PNG.');
+        setShareNote(result === 'shared' ? 'Shared Chaos Recap.' : 'Downloaded Chaos Recap PNG.');
       } else {
         await downloadBlob(blob, filename);
-        setShareNote(mode === 'mine' ? 'Saved your squad PNG.' : 'Saved full Draft Recap PNG.');
+        setShareNote(mode === 'mine' ? 'Saved your squad PNG.' : 'Saved The Chaos Recap PNG.');
       }
     } catch {
       setShareNote('Could not export — wait for images and try again.');
@@ -179,35 +186,42 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
 
       <section className="glass rounded-3xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-xs uppercase text-white/50">The Draft Recap</h3>
+          <h3 className="font-display text-xs uppercase text-[#B9F52C]">The Chaos Recap</h3>
           <select
             className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-xs"
             value={format}
             onChange={(e) => setFormat(e.target.value as RecapFormat)}
           >
+            <option value="portrait">Portrait 1080×1350</option>
             <option value="landscape">Landscape 1920×1080</option>
-            <option value="square">Square 1080×1080</option>
             <option value="story">Story 1080×1920</option>
           </select>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('preview')}>
+            {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <User className="h-4 w-4" />}
+            Preview Recap
+          </button>
           <button type="button" className="btn-primary touch-target" disabled={sharing} onClick={() => void runExport('all')}>
             {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            Save Recap
+            Save Image
           </button>
           <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('share')}>
             <Share2 className="h-4 w-4" />
-            Share Recap
-          </button>
-          <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('mine')}>
-            <User className="h-4 w-4" />
-            Save My Squad
+            Share Image
           </button>
           <button type="button" className="btn-secondary touch-target" disabled={sharing} onClick={() => void runExport('link')}>
             <Link2 className="h-4 w-4" />
             Copy Results Link
           </button>
         </div>
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Chaos Recap preview"
+            className="mt-3 max-h-80 w-full rounded-xl border border-white/10 object-contain"
+          />
+        )}
         {shareNote && <p className="mt-2 text-center text-xs text-white/50">{shareNote}</p>}
       </section>
 
