@@ -10,10 +10,11 @@ import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
 import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
-import { memeForAuctionEvent } from '@/lib/memeReactions';
 import { ARENA_REACTIONS } from '@/lib/reactions';
 import { postDraftReaction } from '@/lib/draftApi';
-import { MemeToast } from '@/components/game/MemeToast';
+import { commentaryFor } from '@/lib/chaosCommentary';
+import { loadCommentaryMode, saveCommentaryMode, type CommentaryMode } from '@/lib/commentaryPrefs';
+import { useGameNotifications } from '@/hooks/useGameNotifications';
 import { playSfx, unlockAudio } from '@/lib/sfx';
 import { leaveRoom } from '@/lib/roomsApi';
 import { useNavigate } from 'react-router-dom';
@@ -161,9 +162,6 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     round.id,
     round.status === 'auctioning' || room.status === 'auctioning',
   );
-  const [toast, setToast] = useState<string | null>(null);
-  const [meme, setMeme] = useState<string | null>(null);
-  const [biddingWar, setBiddingWar] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [pricePulse, setPricePulse] = useState(false);
@@ -171,14 +169,21 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const [itemEnterKey, setItemEnterKey] = useState(0);
   const [soldFlash, setSoldFlash] = useState(false);
   const [reactBusy, setReactBusy] = useState(false);
+  const [commentaryMode, setCommentaryMode] = useState<CommentaryMode>(() => loadCommentaryMode());
   const lastPrice = useRef<number | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
   const lastResolution = useRef<string | null>(null);
   const lastItemId = useRef<string | null>(null);
   const bidderHistory = useRef<string[]>([]);
   const actionLock = useRef(false);
+  const warActive = useRef(false);
 
   const auction = state?.auction;
+  const { primary: commentary, push: pushNote } = useGameNotifications({
+    roomId: room.id,
+    roundId: round.id,
+    auctionId: auction?.id ?? null,
+  });
   const meState = state?.me;
   const friendly = error ? mapRoomError(error) : null;
   const categorySlug = round.selected_category_slug ?? null;
@@ -191,50 +196,67 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const totalSlots = Math.max(1, squads.length) * SQUAD_SIZE;
   const filledSlots = squads.reduce((n, s) => n + s.picks_count, 0);
 
+  const setMode = (mode: CommentaryMode) => {
+    setCommentaryMode(mode);
+    saveCommentaryMode(mode);
+  };
+
   useEffect(() => {
     if (room.status === 'reveal' || round.status === 'reveal') void onRoomRefresh();
   }, [room.status, round.status, onRoomRefresh]);
 
   useEffect(() => {
-    const msg = outcomeLine(state?.last_outcome, squads);
-    const at = state?.last_outcome?.at ?? null;
+    const outcome = state?.last_outcome;
+    const msg = outcomeLine(outcome, squads);
+    const at = outcome?.at ?? null;
     if (!msg || !at || at === lastOutcomeAt.current) return;
     lastOutcomeAt.current = at;
-    setToast(msg);
-    if (state?.last_outcome?.kind === 'purchased' || state?.last_outcome?.kind === 'forced') {
+    const kind = outcome?.kind;
+    const eventKey = `outcome:${at}`;
+    if (kind === 'purchased') {
+      pushNote('item_sold', msg, eventKey);
+      const price = outcome?.price ?? 0;
+      const trigger =
+        price <= 2 ? 'cheap_buy' : price >= 12 ? 'overspend' : 'win_bid';
+      const cap = commentaryFor(commentaryMode, trigger, { price });
+      if (cap) pushNote('ragebait', cap, `cap:${eventKey}`);
+    } else if (kind === 'forced') {
+      pushNote('free_pick', msg, eventKey);
+      const cap = commentaryFor(commentaryMode, 'free_pick', { isFree: true, price: 0 });
+      if (cap) pushNote('ragebait', cap, `cap:${eventKey}`);
+    } else {
+      pushNote('generic', msg, eventKey);
+    }
+    if (kind === 'purchased' || kind === 'forced') {
       setSoldFlash(true);
       window.setTimeout(() => setSoldFlash(false), 450);
-      // Brief highlight only — no delay to server progression
-      const winner = squads.find((s) => s.room_player_id === state.last_outcome?.room_player_id);
+      const winner = squads.find((s) => s.room_player_id === outcome?.room_player_id);
       const newest = winner?.picks?.[winner.picks.length - 1];
       if (newest?.category_item_id) {
         setHighlightPickId(newest.category_item_id);
         window.setTimeout(() => setHighlightPickId(null), 350);
       }
-      if (state.last_outcome?.kind === 'forced') {
-        setMeme(memeForAuctionEvent('free_pick'));
-      } else if ((state.last_outcome?.price ?? 99) <= 2) {
-        setMeme(memeForAuctionEvent('sold_steal'));
-      }
       if (winner?.squad_locked || (winner?.picks_count ?? 0) >= 5) {
-        setMeme(memeForAuctionEvent('squad_locked'));
+        pushNote('squad_complete', 'SQUAD LOCKED', `squad:${winner?.room_player_id}:${at}`);
+        const cap = commentaryFor(commentaryMode, 'squad_locked');
+        if (cap) pushNote('ragebait', cap, `cap-squad:${at}`);
       }
     }
     bidderHistory.current = [];
-    setBiddingWar(false);
-    const id = window.setTimeout(() => setToast(null), 2400);
-    return () => clearTimeout(id);
-  }, [state?.last_outcome, squads]);
+    warActive.current = false;
+  }, [state?.last_outcome, squads, pushNote, commentaryMode]);
 
   useEffect(() => {
     const res = state?.last_resolution ?? null;
     if (!res || res === lastResolution.current) return;
     lastResolution.current = res;
     if (res === 'skipped') {
-      setToast('ITEM SKIPPED');
-      setMeme(memeForAuctionEvent('item_skipped'));
+      const key = `skipped:${auction?.id ?? round.id}:${res}`;
+      pushNote('item_skipped', 'ITEM SKIPPED', key);
+      const cap = commentaryFor(commentaryMode, 'skipped');
+      if (cap) pushNote('ragebait', cap, `cap:${key}`);
     }
-  }, [state?.last_resolution]);
+  }, [state?.last_resolution, auction?.id, round.id, pushNote, commentaryMode]);
 
   useEffect(() => {
     const id = auction?.item?.id ?? null;
@@ -243,9 +265,22 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
       setItemEnterKey((k) => k + 1);
       setSoldFlash(false);
       bidderHistory.current = [];
-      setBiddingWar(false);
+      warActive.current = false;
     }
   }, [auction?.item?.id]);
+
+  // Low-budget commentary once when cash first drops into the danger zone
+  const prevBudget = useRef<number | null>(null);
+  useEffect(() => {
+    const budget = meState?.budget_remaining;
+    if (budget == null) return;
+    const prev = prevBudget.current;
+    prevBudget.current = budget;
+    if (prev == null || budget > 5 || prev <= 5) return;
+    const key = `lowbud:${round.id}:${meSquad?.room_player_id ?? 'me'}`;
+    const cap = commentaryFor(commentaryMode, 'low_budget');
+    if (cap) pushNote('ragebait', cap, key);
+  }, [meState?.budget_remaining, meSquad?.room_player_id, round.id, pushNote, commentaryMode]);
 
   const livePrice = auction?.current_bid ?? auction?.starting_price ?? 0;
   useEffect(() => {
@@ -267,11 +302,14 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     hist.push(bidder);
     if (hist.length > 6) hist.shift();
     const unique = new Set(hist);
-    if (unique.size >= 2 && hist.length >= 3) {
-      setBiddingWar(true);
-      setMeme(memeForAuctionEvent('bidding_war'));
+    if (unique.size >= 2 && hist.length >= 3 && !warActive.current) {
+      warActive.current = true;
+      const key = `war:${auction.item.id}:${hist.join('>')}`;
+      pushNote('bidding_war', 'BIDDING WAR', key);
+      const cap = commentaryFor(commentaryMode, 'bidding_war');
+      if (cap) pushNote('ragebait', cap, `cap:${key}`);
     }
-  }, [auction?.highest_bidder_id, auction?.item?.id]);
+  }, [auction?.highest_bidder_id, auction?.item?.id, pushNote, commentaryMode]);
 
   const onBid = async () => {
     if (pending || actionLock.current || !meState?.can_bid) return;
@@ -389,7 +427,26 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
             <MoreHorizontal className="h-4 w-4" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-12 z-20 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
+            <div className="absolute right-0 top-12 z-20 min-w-[12rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
+              <p className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-[#A1A1AA]">
+                Commentary
+              </p>
+              {(['off', 'classic', 'ragebait'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`w-full rounded-lg px-3 py-2 text-left text-sm capitalize hover:bg-[#22242A] ${
+                    commentaryMode === mode ? 'text-[#B9F52C]' : 'text-[#F5F5F5]'
+                  }`}
+                  onClick={() => {
+                    setMode(mode);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+              <div className="my-1 border-t border-[#303238]" />
               <button
                 type="button"
                 className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#FB7185] hover:bg-[#22242A]"
@@ -410,15 +467,24 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
         </div>
       )}
 
+      {/* Reserved commentary lane — does not overlay image/price/controls */}
       <div
-        className={`pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 transition-opacity duration-200 ${
-          toast ? 'opacity-100' : 'opacity-0'
-        }`}
+        className="mb-3 flex min-h-[2.5rem] items-center justify-center rounded-xl border border-[#303238]/80 bg-[#0C0D10]/60 px-3 py-2 text-center"
         aria-live="polite"
       >
-        <div className="whitespace-nowrap rounded-full border border-[#303238] bg-[#0C0D10]/95 px-3 py-1.5 text-xs text-[#F5F5F5] shadow-lg">
-          {toast ?? '\u00a0'}
-        </div>
+        <p
+          className={`font-display text-xs uppercase tracking-wide transition-opacity duration-200 motion-reduce:transition-none ${
+            commentary
+              ? commentary.type === 'bidding_war'
+                ? 'text-amber-300'
+                : commentary.type === 'item_skipped'
+                  ? 'text-[#FBBF24]'
+                  : 'text-[#B9F52C]'
+              : 'text-transparent'
+          }`}
+        >
+          {commentary?.message ?? '\u00a0'}
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,11rem)_1fr] sm:items-center lg:grid-cols-[minmax(0,13rem)_1fr]">
@@ -557,12 +623,6 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 sm:px-3">
-      <MemeToast message={meme} />
-      {biddingWar && (
-        <p className="mb-2 text-center font-display text-xs uppercase tracking-wide text-amber-300 animate-pulse motion-reduce:animate-none">
-          Bidding war
-        </p>
-      )}
       <div className="mb-2 flex justify-center gap-1.5">
         {ARENA_REACTIONS.map((r) => (
           <button

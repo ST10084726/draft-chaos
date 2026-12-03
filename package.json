@@ -23,7 +23,11 @@
     "categories:v25:images": "node scripts/generate-v25-image-sql.mjs",
     "images:v27": "node --env-file=.env scripts/generate-v27-catalog-images.mjs",
     "images:v28:audit": "node --env-file=.env scripts/audit-category-images-v2-8.mjs",
-    "images:v28": "node --env-file=.env scripts/generate-v28-catalog-images.mjs"
+    "images:v28": "node --env-file=.env scripts/generate-v28-catalog-images.mjs",
+    "images:resolve": "node --env-file=.env scripts/generate-v28-catalog-images.mjs",
+    "images:validate": "node --env-file=.env scripts/validate-category-images-v3.mjs",
+    "images:report": "node --env-file=.env scripts/validate-category-images-v3.mjs",
+    "images:check": "node --env-file=.env scripts/validate-category-images-v3.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

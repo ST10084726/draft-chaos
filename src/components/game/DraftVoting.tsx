@@ -36,6 +36,18 @@ export function DraftVoting({ state, isHost, busy, onVote, onFinalize }: Props) 
   const selectionDirty = selectedId != null && selectedId !== voting.my_vote_target_id;
   const canConfirm = Boolean(selectedId) && (!submitted || selectionDirty) && !busy;
 
+  // Single source of truth: configured window from server phase timestamps.
+  const voteWindowSec = useMemo(() => {
+    const ends = voting.phase_ends_at ? new Date(voting.phase_ends_at).getTime() : NaN;
+    const started = state.round?.phase_started_at
+      ? new Date(state.round.phase_started_at).getTime()
+      : NaN;
+    if (Number.isFinite(ends) && Number.isFinite(started) && ends > started) {
+      return Math.max(1, Math.round((ends - started) / 1000));
+    }
+    return 30;
+  }, [voting.phase_ends_at, state.round?.phase_started_at]);
+
   const confirm = () => {
     if (!selectedId || !canConfirm) return;
     playSfx('click');
@@ -52,7 +64,7 @@ export function DraftVoting({ state, isHost, busy, onVote, onFinalize }: Props) 
         </p>
         <p className="mt-2 text-sm text-white/60">{vibe}</p>
         <p className="mt-1 text-xs text-white/40">
-          30s · one vote · self-votes allowed · totals stay secret
+          {voteWindowSec}s window · countdown below · one vote · self-vote allowed · totals stay secret
           {category ? ` · ${category.emoji} ${category.name}` : ''}
         </p>
       </div>
@@ -116,7 +128,12 @@ export function DraftVoting({ state, isHost, busy, onVote, onFinalize }: Props) 
                     key={pick.slot_index}
                     className="flex flex-col items-center gap-0.5 rounded-lg border border-white/10 bg-[#0f0f0f] p-1"
                   >
-                    <ItemImage name={pick.item_name} imageUrl={pick.image_url} size="sm" />
+                    <ItemImage
+                      name={pick.item_name}
+                      imageUrl={pick.image_url}
+                      categorySlug={category?.slug}
+                      size="sm"
+                    />
                     <p className="line-clamp-2 w-full text-center text-[9px] leading-tight text-white/65">
                       {pick.item_name}
                     </p>

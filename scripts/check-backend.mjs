@@ -232,6 +232,7 @@ report.checks.rpc = {
   gameplay_rules_version: await probeRpc('gameplay_rules_version', {}),
   pass_rules_version: await probeRpc('pass_rules_version', {}),
   free_pick_rules_version: await probeRpc('free_pick_rules_version', {}),
+  image_rules_version: await probeRpc('image_rules_version', {}),
   get_game_recap_share: await probeRpc('get_game_recap_share', { p_token: 'missing' }),
   create_game_recap_share: await probeRpc('create_game_recap_share', {
     p_round_id: '00000000-0000-0000-0000-000000000000',
@@ -305,7 +306,7 @@ report.checks.arena_v22 = {
 const versionProbe = report.checks.rpc.arena_rules_version;
 const versionRaw = String(versionProbe?.raw ?? versionProbe?.msg ?? '');
 const versionData = String(versionProbe?.data ?? '');
-const versionOk = (s) => /v2\.(4|6|7|9)/i.test(String(s ?? ''));
+const versionOk = (s) => /v2\.(4|6|7|9)|v3\.0/i.test(String(s ?? ''));
 const v24 =
   Boolean(versionProbe?.exists) &&
   (versionOk(versionRaw) || versionOk(versionData));
@@ -337,11 +338,20 @@ const freePickProbe = report.checks.rpc.free_pick_rules_version;
 const freePickData = String(freePickProbe?.data ?? freePickProbe?.msg ?? '');
 const v29 =
   Boolean(freePickProbe?.exists) &&
-  (/v2\.9/i.test(freePickData) || /v2\.9/i.test(gameplayData) || /v2\.9/i.test(versionData));
+  (/v2\.9|v3\.0/i.test(freePickData) ||
+    /v2\.9|v3\.0/i.test(gameplayData) ||
+    /v2\.9|v3\.0/i.test(versionData));
 report.checks.free_pick_v29 = {
   ready: v29,
   version: (freePickProbe?.data ?? gameplayProbe?.data ?? freePickData.slice(0, 40)) || null,
   recap_get_exists: Boolean(report.checks.rpc.get_game_recap_share?.exists),
+};
+const imageProbe = report.checks.rpc.image_rules_version;
+const imageData = String(imageProbe?.data ?? imageProbe?.msg ?? '');
+const v30 = Boolean(imageProbe?.exists) && /v3\.0/i.test(imageData);
+report.checks.image_v30 = {
+  ready: v30,
+  version: (imageProbe?.data ?? imageData.slice(0, 40)) || null,
 };
 const realtimeOk = realtimeTables.every((t) => report.checks.realtime[t]?.status === 'SUBSCRIBED');
 const rlsOk = Object.values(report.checks.rls).every(Boolean);
@@ -355,6 +365,7 @@ report.ready_for_arena_v24 = Boolean(report.ready_for_arena_v22 && v24);
 report.ready_for_gameplay_v26 = Boolean(report.ready_for_arena_v24 && v26);
 report.ready_for_pass_v27 = Boolean(report.ready_for_gameplay_v26 && v27);
 report.ready_for_free_pick_v29 = Boolean(report.ready_for_pass_v27 && v29);
+report.ready_for_image_v30 = Boolean(report.ready_for_free_pick_v29 && v30);
 report.summary = {
   anonOk,
   seeded,
@@ -371,6 +382,7 @@ report.summary = {
   v26,
   v27,
   v29,
+  v30,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -421,6 +433,11 @@ if (!v26) {
 if (!v27) {
   report.next_steps.push(
     'Apply Pass System V2.7 SQL: scripts/SETUP_PASS_SYSTEM_V2_7.sql (or supabase/migrations/20261203160000_pass_system_v27.sql). Protected skips replace force-allocate-on-all-pass.',
+  );
+}
+if (!v30) {
+  report.next_steps.push(
+    'Apply Image Reliability V3.0 SQL: scripts/UPDATE_CATALOG_IMAGES_V3_0.sql then scripts/SETUP_IMAGE_RELIABILITY_V3_0.sql. Production merge waits on this.',
   );
 }
 if (!seeded || !playable) {
