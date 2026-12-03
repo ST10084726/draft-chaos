@@ -1,0 +1,1177 @@
+{
+  "generated_at": "2026-12-03T08:39:19.714Z",
+  "attempted": 751,
+  "matched": 489,
+  "miss_count": 262,
+  "coverage_prepared_pct": 65.1,
+  "db_with_url_before": 443,
+  "note": "Prepared SQL only. Apply UPDATE_MISSING_CATEGORY_IMAGES_V2_3.sql to raise live coverage.",
+  "by_category": {
+    "premier-league-players": {
+      "attempted": 4,
+      "matched": 4
+    },
+    "greatest-footballers": {
+      "attempted": 11,
+      "matched": 11
+    },
+    "barclays-legends": {
+      "attempted": 19,
+      "matched": 18
+    },
+    "male-celebrities": {
+      "attempted": 2,
+      "matched": 2
+    },
+    "female-celebrities": {
+      "attempted": 2,
+      "matched": 1
+    },
+    "wwe-wrestlers": {
+      "attempted": 24,
+      "matched": 21
+    },
+    "singers-artists": {
+      "attempted": 9,
+      "matched": 6
+    },
+    "anime-characters": {
+      "attempted": 28,
+      "matched": 20
+    },
+    "waifus": {
+      "attempted": 17,
+      "matched": 10
+    },
+    "dragon-ball-z-characters": {
+      "attempted": 51,
+      "matched": 37
+    },
+    "tekken-characters": {
+      "attempted": 41,
+      "matched": 28
+    },
+    "gta-women": {
+      "attempted": 35,
+      "matched": 17
+    },
+    "marvel-villains": {
+      "attempted": 30,
+      "matched": 23
+    },
+    "disney-characters": {
+      "attempted": 36,
+      "matched": 29
+    },
+    "cartoon-characters": {
+      "attempted": 43,
+      "matched": 29
+    },
+    "fictional-villains": {
+      "attempted": 38,
+      "matched": 28
+    },
+    "tiktok-brainrot": {
+      "attempted": 34,
+      "matched": 16
+    },
+    "italian-brainrot": {
+      "attempted": 34,
+      "matched": 10
+    },
+    "psl-legends": {
+      "attempted": 24,
+      "matched": 10
+    },
+    "childhood-crushes": {
+      "attempted": 26,
+      "matched": 18
+    },
+    "disney-shows": {
+      "attempted": 27,
+      "matched": 23
+    },
+    "dream-garage": {
+      "attempted": 19,
+      "matched": 14
+    },
+    "fast-food": {
+      "attempted": 26,
+      "matched": 18
+    },
+    "internet-memes": {
+      "attempted": 29,
+      "matched": 19
+    },
+    "snacks": {
+      "attempted": 30,
+      "matched": 19
+    },
+    "south-african-food": {
+      "attempted": 24,
+      "matched": 14
+    },
+    "south-african-slang": {
+      "attempted": 34,
+      "matched": 15
+    },
+    "superpowers": {
+      "attempted": 31,
+      "matched": 13
+    },
+    "video-game-characters": {
+      "attempted": 23,
+      "matched": 16
+    }
+  },
+  "misses": [
+    {
+      "slug": "barclays-legends",
+      "name": "Frank Lampard"
+    },
+    {
+      "slug": "female-celebrities",
+      "name": "Aubrey Plaza"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Bret Hart"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Finn Bálor"
+    },
+    {
+      "slug": "wwe-wrestlers",
+      "name": "Trish Stratus"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "DJ Maphorisa"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Kabza De Small"
+    },
+    {
+      "slug": "singers-artists",
+      "name": "Nasty C"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Anos Voldigoad"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Broly"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Guts"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Jiren"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Killua Zoldyck"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Levi Ackerman"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Saitama"
+    },
+    {
+      "slug": "anime-characters",
+      "name": "Senku Ishigami"
+    },
+    {
+      "slug": "waifus",
+      "name": "Android 18"
+    },
+    {
+      "slug": "waifus",
+      "name": "Android 21"
+    },
+    {
+      "slug": "waifus",
+      "name": "Elizabeth (BioShock)"
+    },
+    {
+      "slug": "waifus",
+      "name": "Konan"
+    },
+    {
+      "slug": "waifus",
+      "name": "Lucy Heartfilia"
+    },
+    {
+      "slug": "waifus",
+      "name": "Power"
+    },
+    {
+      "slug": "waifus",
+      "name": "Yoruichi Shihouin"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Cell"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Chiaotzu"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Future Trunks"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Garlic Jr."
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Kid Trunks"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "King Kai"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Mr. Satan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Nail"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Raditz"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Recoome"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Saiyan 2 Gohan"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Super Saiyan 3 Goku"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Yajirobe"
+    },
+    {
+      "slug": "dragon-ball-z-characters",
+      "name": "Yamcha"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Azucena Ortiz"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Baek Doo San"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Jin Kazama"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Josie Rizal"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Katarina Alves"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Kazumi Mishima"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Leroy Smith"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Michelle Chang"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Miguel Caballero Rojo"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Roger Jr."
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Sergei Dragunov"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Steve Fox"
+    },
+    {
+      "slug": "tekken-characters",
+      "name": "Victor Chevalier"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Amanda De Santa"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Ashley Butler"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Barbara Schternvart"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Carmen Ortiz"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Catalina"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Georgina Cheng"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Helena Wankstein"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Kiki Jenkins"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Lola"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Mallorie Bardas"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Millie Perkins"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Paige Harris"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Patricia Madrazo"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Sessanta Núñez"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Tanisha Jackson"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Tiffany (Casino Heist)"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Tracey De Santa"
+    },
+    {
+      "slug": "gta-women",
+      "name": "Ursula"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Crossbones"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Electro"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Kingpin"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Lady Deathstrike"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Sabretooth"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "Sandman"
+    },
+    {
+      "slug": "marvel-villains",
+      "name": "The Mandarin"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Ariel"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Bruno Madrigal"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Dory"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Moana"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Peter Pan"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Stitch"
+    },
+    {
+      "slug": "disney-characters",
+      "name": "Sulley"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Cosmo"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Danny Phantom"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Edd (Double D)"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Eddy"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Helga Pataki"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Him"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Mojo Jojo"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Mordecai"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Professor Utonium"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Rigby"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Squidward Tentacles"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Star Butterfly"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "The Rowdyruff Boys"
+    },
+    {
+      "slug": "cartoon-characters",
+      "name": "Timmy Turner"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Aizen"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Aku"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Ganondorf"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Johan Liebert"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Lord Farquaad"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Magneto"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Reverse-Flash"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Ryuk"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Ursula"
+    },
+    {
+      "slug": "fictional-villains",
+      "name": "Witch-king of Angmar"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Brainrot Lexicon"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Chopped Chin"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Fanum Tax"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Gigachad Edit"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Grimace Shake"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Gyatt"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Just Put the Fries In the Bag"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Little Mikey"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Main Character Energy"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Mewing"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Mewing Streak"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "NPC Livestreams"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Ohio Energy"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Roman Empire Trend"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Sigma Male Grindset"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Subway Surfers Split"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "That Girl Routine"
+    },
+    {
+      "slug": "tiktok-brainrot",
+      "name": "Very Demure Very Mindful"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Bobrito Bandito"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Bombardiro Crocodilo"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Bruschetta Bandit"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Cannelloni Dinosaurini"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Espresso Signora"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Focaccia Phantom"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Gelato Gambino"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Gnocchi Gladiator"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Gorillo Watermellondrillo"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Il Cacto Hipopotamo"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "La Vacca Saturno Saturnita"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Lasagna Luchador"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Mortadella Menace"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Mozzarella Mafia"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Parmigiano Phantom"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Pesto Pestilence"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Pizza Piranha"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Prosciutto Prince"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Ravioli Rizzler"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Risotto Rizz"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Spaghetti Monsteroni"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Ta Ta Ta Sahur"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Tiramisù Titan"
+    },
+    {
+      "slug": "italian-brainrot",
+      "name": "Trulimero Trulicina"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Andile Jali"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Doctor Khumalo"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Gift Leremi"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Happy Jele"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Hlompho Kekana"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Innocent Mkhabela"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Katlego Mphela"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Lefa Tsutsulupa"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Oupa Manyisa"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Reyaad Pieterse"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Scara Ngobese"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Sibusiso Vilakazi"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Siyabonga Nomvethe"
+    },
+    {
+      "slug": "psl-legends",
+      "name": "Thulani Hlatshwayo"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Beast"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Belle"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Dimitri"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Esmeralda"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Indiana Jones"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Jane Porter"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Roxanne (A Goofy Movie)"
+    },
+    {
+      "slug": "childhood-crushes",
+      "name": "Sloan Peterson"
+    },
+    {
+      "slug": "disney-shows",
+      "name": "Jessie"
+    },
+    {
+      "slug": "disney-shows",
+      "name": "Jonas"
+    },
+    {
+      "slug": "disney-shows",
+      "name": "Shake It Up"
+    },
+    {
+      "slug": "disney-shows",
+      "name": "Zeke and Luther"
+    },
+    {
+      "slug": "dream-garage",
+      "name": "Audi RS6"
+    },
+    {
+      "slug": "dream-garage",
+      "name": "Dodge Challenger Hellcat"
+    },
+    {
+      "slug": "dream-garage",
+      "name": "Ferrari 488"
+    },
+    {
+      "slug": "dream-garage",
+      "name": "Maserati Ghibli"
+    },
+    {
+      "slug": "dream-garage",
+      "name": "McLaren 720S"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Cheeseburger"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Churros"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Falafel Wrap"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Fish & Chips"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Loaded Fries"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Pizza Slice"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Ribs"
+    },
+    {
+      "slug": "fast-food",
+      "name": "Sliders"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Chad vs Virgin"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Confused Math Lady"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Drake Posting"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Erm What the Sigma"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Ohio Final Boss"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Only in Ohio"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Surprised Pikachu"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Swole Doge vs Cheems"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "This is Fine Dog"
+    },
+    {
+      "slug": "internet-memes",
+      "name": "Wednesday Frog"
+    },
+    {
+      "slug": "snacks",
+      "name": "Beef Jerky"
+    },
+    {
+      "slug": "snacks",
+      "name": "Brownies"
+    },
+    {
+      "slug": "snacks",
+      "name": "Granola Bars"
+    },
+    {
+      "slug": "snacks",
+      "name": "Gummy Worms"
+    },
+    {
+      "slug": "snacks",
+      "name": "Instant Noodles"
+    },
+    {
+      "slug": "snacks",
+      "name": "Kit Kat"
+    },
+    {
+      "slug": "snacks",
+      "name": "Nachos with Cheese"
+    },
+    {
+      "slug": "snacks",
+      "name": "Oreos"
+    },
+    {
+      "slug": "snacks",
+      "name": "Rice Krispies Treats"
+    },
+    {
+      "slug": "snacks",
+      "name": "Skittles"
+    },
+    {
+      "slug": "snacks",
+      "name": "Trail Mix"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Braai Broodjies"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Braai T-Bone Steak"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Chappies"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Curry & Rice"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Gatsby Sandwich"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Hertzoggies"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Mrs Balls Chutney"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Nik Naks"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Soetkoekies"
+    },
+    {
+      "slug": "south-african-food",
+      "name": "Umngqusho"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Ag Man"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Askies"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Babbelas"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Dop"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Dwaal"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Gents"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Hayi Bo"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Ja Nee"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Just Now"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Lokshin"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Majita"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Mfethu"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Moenie"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Sharp Sharp"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Sho"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Skyf"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Takkie"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Voetsek"
+    },
+    {
+      "slug": "south-african-slang",
+      "name": "Yebo"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Always Finding Parking"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Duplication"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Extreme Charisma"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Fire Manipulation"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Ice Powers"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Instant Hangover Cure"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Luck Manipulation"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Mind Reading"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Never Being Tired"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Never Needing Sleep"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Perfect Cooking"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Perfect Humor"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Perfect Memory"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Perfect Singing Voice"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Phasing Through Walls"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Super Intelligence"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Super Speed"
+    },
+    {
+      "slug": "superpowers",
+      "name": "Talking to Animals"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Aloy"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Ellie Williams"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Ezio Auditore"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Kratos"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Link"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Ryu"
+    },
+    {
+      "slug": "video-game-characters",
+      "name": "Sonic the Hedgehog"
+    }
+  ]
+}

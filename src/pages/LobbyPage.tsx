@@ -218,7 +218,7 @@ export function LobbyPage() {
 
   if (inGame) {
     return (
-      <div className={`mx-auto w-full animate-slide-up ${inArena ? 'max-w-7xl px-2 py-3 sm:px-4' : 'max-w-3xl px-4 py-6'}`}>
+      <div className={`mx-auto w-full animate-slide-up ${inArena ? 'max-w-[90rem] px-2 py-2 sm:px-3' : 'max-w-3xl px-4 py-6'}`}>
         <GamePhaseRouter
           room={room}
           players={players}

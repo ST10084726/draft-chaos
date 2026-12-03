@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Gavel, Loader2, MoreHorizontal, SkipForward } from 'lucide-react';
 import { ItemImage } from '@/components/ItemImage';
-import { CountdownBar } from '@/components/game/CountdownBar';
-import { MuteButton } from '@/components/MuteButton';
+import { BudgetMeter } from '@/components/game/BudgetMeter';
+import { CountdownRing } from '@/components/game/CountdownRing';
 import { useAuctionState } from '@/hooks/useAuctionState';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
@@ -20,52 +20,102 @@ interface Props {
 
 type SquadView = NonNullable<AuctionStatePayload['squads']>[number];
 
+const STARTING_BUDGET = 20;
+const SQUAD_SIZE = 5;
+
 function priceLabel(price: number, kind?: string | null) {
   if (price === 0 || kind === 'forced' || kind === 'gifted') return 'FREE';
   return `$${price}`;
 }
 
-function SquadPanel({ squad, compact }: { squad: SquadView; compact?: boolean }) {
-  const slots = Array.from({ length: 5 }, (_, i) => squad.picks.find((p) => p.slot_index === i) ?? null);
+function SquadPanel({
+  squad,
+  role,
+  dense = false,
+  highlightPickId,
+}: {
+  squad: SquadView;
+  role: 'you' | 'opponent' | 'player';
+  dense?: boolean;
+  highlightPickId?: string | null;
+}) {
+  const slots = Array.from({ length: SQUAD_SIZE }, (_, i) => squad.picks.find((p) => p.slot_index === i) ?? null);
+  const roleLabel = role === 'you' ? 'Your Squad' : role === 'opponent' ? 'Opponent' : 'Squad';
+
   return (
     <section
-      className={`rounded-2xl border ${
-        squad.is_self ? 'border-lime-400/40 bg-lime-400/5' : 'border-white/10 bg-white/[0.03]'
-      } ${compact ? 'p-2.5' : 'p-3'}`}
+      className={`flex h-fit flex-col rounded-2xl border bg-[#17191E] ${
+        squad.is_self ? 'border-[#B9F52C]/55' : 'border-[#303238]'
+      } ${dense ? 'p-2.5' : 'p-3.5'}`}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-display text-xs uppercase tracking-wide">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">{roleLabel}</p>
+          <p className="truncate font-display text-sm uppercase tracking-wide text-[#F5F5F5]" title={squad.display_name}>
             {squad.avatar} {squad.display_name}
           </p>
-          <p className="text-[11px] text-white/45">
-            Balance ${squad.budget_remaining}
-            {squad.squad_locked ? ' · Squad Locked' : ` · ${squad.picks_count}/5`}
+          <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
+            {squad.squad_locked ? 'Squad Locked' : `${squad.picks_count}/${SQUAD_SIZE} picks`}
           </p>
         </div>
+        {squad.squad_locked && (
+          <span className="shrink-0 rounded-md border border-[#B9F52C]/40 bg-[#B9F52C]/10 px-2 py-1 text-[10px] font-semibold uppercase text-[#B9F52C]">
+            Locked
+          </span>
+        )}
       </div>
-      <div className={`grid grid-cols-5 ${compact ? 'gap-1' : 'gap-1.5'}`}>
-        {slots.map((pick, i) => (
-          <div
-            key={i}
-            className="flex flex-col items-center rounded-lg border border-white/10 bg-charcoal-950/40 p-1"
-            title={pick ? `${pick.item_name} (${priceLabel(pick.price_paid, pick.allocation_kind)})` : `Slot ${i + 1}`}
-          >
-            {pick ? (
-              <>
-                <ItemImage name={pick.item_name} imageUrl={pick.image_url} size="sm" />
-                <p className="mt-1 line-clamp-1 w-full text-center text-[9px] leading-tight text-white/70">
-                  {pick.item_name}
-                </p>
-                <p className="text-[9px] text-lime-300">{priceLabel(pick.price_paid, pick.allocation_kind)}</p>
-              </>
-            ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-dashed border-white/15 text-[10px] text-white/25">
-                {i + 1}
-              </div>
-            )}
-          </div>
-        ))}
+
+      <BudgetMeter remaining={squad.budget_remaining} starting={STARTING_BUDGET} compact={dense} />
+
+      <div className={`mt-3 ${dense ? 'space-y-1.5' : 'space-y-2'}`}>
+        {slots.map((pick, i) => {
+          const isNew = Boolean(pick && highlightPickId && pick.category_item_id === highlightPickId);
+          return (
+            <div
+              key={i}
+              className={`flex items-center gap-2.5 rounded-xl border px-2 py-1.5 transition-colors duration-300 ${
+                pick
+                  ? isNew
+                    ? 'border-[#B9F52C]/50 bg-[#B9F52C]/10'
+                    : 'border-[#303238] bg-[#22242A]/60'
+                  : 'border-dashed border-[#303238] bg-transparent'
+              }`}
+            >
+              {pick ? (
+                <>
+                  <ItemImage
+                    itemId={pick.category_item_id}
+                    name={pick.item_name}
+                    imageUrl={pick.image_url}
+                    size={dense ? 'sm' : 'md'}
+                    rounded="lg"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#F5F5F5]" title={pick.item_name}>
+                      {pick.item_name}
+                    </p>
+                    <p
+                      className={`text-xs font-semibold tabular-nums ${
+                        priceLabel(pick.price_paid, pick.allocation_kind) === 'FREE'
+                          ? 'text-[#A1A1AA]'
+                          : 'text-[#B9F52C]'
+                      }`}
+                    >
+                      {priceLabel(pick.price_paid, pick.allocation_kind)}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#303238] text-xs text-[#A1A1AA]/60">
+                    {i + 1}
+                  </div>
+                  <p className="text-xs text-[#A1A1AA]/70">Empty slot</p>
+                </>
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -77,11 +127,20 @@ function outcomeLine(
 ): string | null {
   if (!outcome?.kind) return null;
   const who = squads.find((s) => s.room_player_id === outcome.room_player_id)?.display_name ?? 'Player';
-  if (outcome.kind === 'purchased') return `Sold to ${who} for $${outcome.price ?? 0}.`;
+  if (outcome.kind === 'purchased') return `${who} wins ${outcome.item_name ?? 'pick'} for $${outcome.price ?? 0}.`;
   if (outcome.kind === 'forced') {
-    if (outcome.item_name === 'Squad auto-completed') return `${who}'s squad filled with Auto Picks.`;
-    return `Auto Pick → ${who}.`;
+    if (outcome.item_name === 'Squad auto-completed') return `${who} has locked their squad.`;
+    return `${who} receives a free pick.`;
   }
+  return null;
+}
+
+function bidBlockedReason(meState: AuctionStatePayload['me'] | undefined): string | null {
+  if (!meState) return null;
+  if (meState.is_spectator) return 'Squad Locked';
+  if (meState.is_leading) return "You're winning — wait for others";
+  if (meState.has_passed) return 'PASSED — Waiting for next pick';
+  if (!meState.can_bid) return 'Insufficient balance';
   return null;
 }
 
@@ -94,6 +153,11 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [pricePulse, setPricePulse] = useState(false);
+  const [highlightPickId, setHighlightPickId] = useState<string | null>(null);
+  const lastPrice = useRef<number | null>(null);
+  const lastOutcomeAt = useRef<string | null>(null);
+  const actionLock = useRef(false);
 
   const auction = state?.auction;
   const meState = state?.me;
@@ -104,39 +168,92 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const others = useMemo(() => squads.filter((s) => !s.is_self), [squads]);
   const twoPlayer = squads.length === 2;
 
+  const totalSlots = Math.max(1, squads.length) * SQUAD_SIZE;
+  const filledSlots = squads.reduce((n, s) => n + s.picks_count, 0);
+
   useEffect(() => {
     if (room.status === 'reveal' || round.status === 'reveal') void onRoomRefresh();
   }, [room.status, round.status, onRoomRefresh]);
 
   useEffect(() => {
     const msg = outcomeLine(state?.last_outcome, squads);
-    if (!msg) return;
+    const at = state?.last_outcome?.at ?? null;
+    if (!msg || !at || at === lastOutcomeAt.current) return;
+    lastOutcomeAt.current = at;
     setToast(msg);
-    const id = window.setTimeout(() => setToast(null), 2200);
+    if (state?.last_outcome?.kind === 'purchased' || state?.last_outcome?.kind === 'forced') {
+      // Brief highlight only — no delay to server progression
+      const winner = squads.find((s) => s.room_player_id === state.last_outcome?.room_player_id);
+      const newest = winner?.picks?.[winner.picks.length - 1];
+      if (newest?.category_item_id) {
+        setHighlightPickId(newest.category_item_id);
+        window.setTimeout(() => setHighlightPickId(null), 350);
+      }
+    }
+    const id = window.setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(id);
   }, [state?.last_outcome, squads]);
 
+  const livePrice = auction?.current_bid ?? auction?.starting_price ?? 0;
+  useEffect(() => {
+    if (lastPrice.current !== null && livePrice !== lastPrice.current) {
+      setPricePulse(true);
+      const id = window.setTimeout(() => setPricePulse(false), 280);
+      lastPrice.current = livePrice;
+      return () => clearTimeout(id);
+    }
+    lastPrice.current = livePrice;
+  }, [livePrice]);
+
   const onBid = async () => {
-    if (pending || !meState?.can_bid) return;
+    if (pending || actionLock.current || !meState?.can_bid) return;
+    actionLock.current = true;
     unlockAudio();
     try {
       await bid();
       playSfx('buy');
     } catch {
       /* mapped */
+    } finally {
+      actionLock.current = false;
     }
   };
 
   const onPass = async () => {
-    if (pending || !meState?.can_pass) return;
+    if (pending || actionLock.current || !meState?.can_pass) return;
+    actionLock.current = true;
     unlockAudio();
     try {
       await pass();
       playSfx('skip');
     } catch {
       /* mapped */
+    } finally {
+      actionLock.current = false;
     }
   };
+
+  const bidRef = useRef(onBid);
+  const passRef = useRef(onPass);
+  bidRef.current = onBid;
+  passRef.current = onPass;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.repeat) return;
+      if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        void bidRef.current();
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        void passRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const onLeave = async () => {
     if (!confirm('Leave The Arena?')) return;
@@ -152,48 +269,53 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   if (loading && !state) {
     return (
       <div className="py-16 text-center">
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-lime-300" />
-        <p className="mt-3 text-white/50">Entering The Arena…</p>
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#B9F52C]" />
+        <p className="mt-3 text-[#A1A1AA]">Entering The Arena…</p>
       </div>
     );
   }
 
   if (!state || !auction) {
     return (
-      <div className="rounded-2xl border border-white/10 p-6 text-center">
-        <p className="font-display uppercase text-warning-400">Arena not ready</p>
-        <p className="mt-2 text-sm text-white/60">Apply `scripts/SETUP_ARENA_V2_2.sql`, then start a new game.</p>
+      <div className="rounded-2xl border border-[#303238] bg-[#17191E] p-6 text-center">
+        <p className="font-display uppercase text-[#FBBF24]">Arena not ready</p>
+        <p className="mt-2 text-sm text-[#A1A1AA]">Apply Arena SQL, then start a new game.</p>
       </div>
     );
   }
 
   const item = auction.item;
-  const livePrice = auction.current_bid ?? auction.starting_price;
+  const blocked = bidBlockedReason(meState);
 
   const center = (
-    <section className="rounded-2xl border border-white/10 bg-charcoal-900/60 p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div>
-          <p className="text-[10px] font-display uppercase tracking-[0.2em] text-white/40">The Arena</p>
-          <p className="text-sm text-white/70">
-            {state.category?.emoji} {state.category?.name} · Live Pick #{auction.sequence_index}
+    <section className="relative rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B9F52C]">Live Pick</p>
+          <p className="truncate text-sm text-[#A1A1AA]">
+            {state.category?.emoji} {state.category?.name} · #{auction.sequence_index}
+          </p>
+          <p className="mt-1 text-[11px] tabular-nums text-[#A1A1AA]">
+            {filledSlots}/{totalSlots} picks completed
           </p>
         </div>
-        <div className="relative flex items-center gap-1">
-          <MuteButton />
+        <div className="relative flex items-center gap-2">
+          {auction.status === 'open' && (
+            <CountdownRing endsAt={auction.ends_at} clockOffsetMs={clockOffsetMs} />
+          )}
           <button
             type="button"
-            className="rounded-xl border border-white/10 p-2 text-white/50 hover:text-white"
+            className="rounded-xl border border-[#303238] p-2 text-[#A1A1AA] hover:text-[#F5F5F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B9F52C]"
             onClick={() => setMenuOpen((v) => !v)}
             aria-label="Arena menu"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-10 z-20 min-w-[10rem] rounded-xl border border-white/10 bg-charcoal-900 p-1 shadow-xl">
+            <div className="absolute right-0 top-12 z-20 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
               <button
                 type="button"
-                className="w-full rounded-lg px-3 py-2 text-left text-sm text-danger-400 hover:bg-white/5"
+                className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#FB7185] hover:bg-[#22242A]"
                 disabled={leaving}
                 onClick={() => void onLeave()}
               >
@@ -205,132 +327,164 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
       </div>
 
       {friendly && (
-        <div className="mb-3 rounded-xl border border-danger-500/40 bg-danger-500/10 p-3">
-          <p className="font-display text-xs uppercase text-danger-400">{friendly.title}</p>
-          <p className="mt-1 text-sm text-white/60">{friendly.hint}</p>
-        </div>
-      )}
-      {toast && (
-        <div className="mb-3 rounded-xl border border-lime-400/30 bg-lime-400/10 px-3 py-2 text-center text-sm text-lime-200">
-          {toast}
+        <div className="mb-3 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 p-3">
+          <p className="font-display text-xs uppercase text-[#FB7185]">{friendly.title}</p>
+          <p className="mt-1 text-sm text-[#A1A1AA]">{friendly.hint}</p>
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
-        <div className="mx-auto">
+      <div
+        className={`pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 transition-opacity duration-200 ${
+          toast ? 'opacity-100' : 'opacity-0'
+        }`}
+        aria-live="polite"
+      >
+        <div className="whitespace-nowrap rounded-full border border-[#303238] bg-[#0C0D10]/95 px-3 py-1.5 text-xs text-[#F5F5F5] shadow-lg">
+          {toast ?? '\u00a0'}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,11rem)_1fr] sm:items-center lg:grid-cols-[minmax(0,13rem)_1fr]">
+        <div className="mx-auto w-full max-w-[13rem]">
           {item ? (
             <ItemImage
-              key={item.id}
+              itemId={item.id}
               name={item.name}
               imageUrl={item.image_url}
-              size="hero"
+              size="portrait"
               priority
+              rounded="2xl"
+              className="mx-auto"
             />
           ) : (
-            <div className="flex h-40 w-40 items-center justify-center rounded-xl border border-dashed border-white/20 text-white/30">
+            <div className="aspect-[3/4] w-full rounded-2xl border border-dashed border-[#303238] text-[#A1A1AA]">
               …
             </div>
           )}
         </div>
         <div className="space-y-3 text-center sm:text-left">
-          <h2 className="font-display text-3xl uppercase leading-none sm:text-4xl">{item?.name ?? '—'}</h2>
+          <h2
+            className="font-display text-3xl uppercase leading-none text-[#F5F5F5] sm:text-4xl"
+            title={item?.name}
+          >
+            <span className="line-clamp-2">{item?.name ?? '—'}</span>
+          </h2>
           <div className="flex flex-wrap items-end justify-center gap-5 sm:justify-start">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-white/40">Current price</p>
-              <p className="font-display text-4xl text-lime-300">${livePrice}</p>
+              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">Current price</p>
+              <p
+                className={`font-display text-5xl tabular-nums text-[#B9F52C] transition-transform duration-200 ${
+                  pricePulse ? 'scale-110' : 'scale-100'
+                }`}
+              >
+                ${livePrice}
+              </p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-white/40">In the Lead</p>
-              <p className="text-sm font-semibold text-white/85">
+              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">In the Lead</p>
+              <p className="text-sm font-semibold text-[#F5F5F5]">
                 {auction.highest_bidder_name
                   ? `${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name}`
-                  : 'Waiting for a bid'}
+                  : 'Waiting for first bid'}
               </p>
             </div>
           </div>
-          {auction.status === 'open' && (
-            <CountdownBar endsAt={auction.ends_at} clockOffsetMs={clockOffsetMs} label="Shared clock" />
-          )}
         </div>
       </div>
 
       <div className="mt-4">
         {meState?.is_spectator || meSquad?.squad_locked ? (
-          <div className="rounded-xl border border-white/10 px-4 py-3 text-center text-sm text-white/55">
-            Squad Locked — spectating The Arena
+          <div className="rounded-xl border border-[#303238] bg-[#22242A]/50 px-4 py-3 text-center text-sm text-[#A1A1AA]">
+            <p className="font-display text-sm uppercase text-[#B9F52C]">Squad Locked</p>
+            <p className="mt-1">Spectating The Arena</p>
           </div>
         ) : meState?.is_leading ? (
-          <div className="rounded-xl border border-lime-400/40 bg-lime-400/10 px-4 py-3 text-center">
-            <p className="font-display text-sm uppercase text-lime-300">You&apos;re winning</p>
-            <p className="mt-1 text-sm text-white/60">Current amount ${livePrice}. Waiting for others…</p>
+          <div className="rounded-xl border border-[#B9F52C]/40 bg-[#B9F52C]/10 px-4 py-3 text-center">
+            <p className="font-display text-sm uppercase text-[#B9F52C]">You&apos;re winning</p>
+            <p className="mt-1 text-sm text-[#A1A1AA]">
+              Accepted bid ${livePrice}. Self-bidding disabled.
+            </p>
             {!meState.can_pass && (
-              <p className="mt-1 text-xs text-white/40">Leading bids cannot be withdrawn.</p>
+              <p className="mt-1 text-xs text-[#A1A1AA]/80">Leading bids cannot be withdrawn.</p>
             )}
+          </div>
+        ) : meState?.has_passed ? (
+          <div className="rounded-xl border border-[#303238] px-4 py-3 text-center text-sm text-[#A1A1AA]">
+            PASSED — Waiting for next pick
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              className="btn-primary !py-4 disabled:opacity-40"
+              className="btn-primary !py-4 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={pending || !meState?.can_bid}
               onClick={() => void onBid()}
+              aria-keyshortcuts="b"
             >
               <Gavel className="h-4 w-4" />
               Bid ${auction.next_bid ?? auction.starting_price}
             </button>
             <button
               type="button"
-              className="btn-secondary !py-4 disabled:opacity-40"
+              className="btn-secondary !py-4 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={pending || !meState?.can_pass}
               onClick={() => void onPass()}
+              aria-keyshortcuts="p"
             >
               <SkipForward className="h-4 w-4" />
               Pass
             </button>
           </div>
         )}
-        {meState?.has_passed && !meState.is_spectator && (
-          <p className="mt-2 text-center text-xs text-white/40">You passed this Live Pick.</p>
+        {blocked && !meState?.is_leading && !meState?.is_spectator && !meSquad?.squad_locked && !meState?.has_passed && (
+          <p className="mt-2 text-center text-xs text-[#A1A1AA]">{blocked}</p>
         )}
       </div>
     </section>
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-2 sm:px-3">
-      {/* Desktop 2-player Arena */}
+    <div className="mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 sm:px-3">
       {twoPlayer ? (
-        <div className="hidden gap-3 lg:grid lg:grid-cols-[1fr_1.35fr_1fr]">
-          {meSquad && <SquadPanel squad={meSquad} />}
+        <div className="hidden gap-3 lg:grid lg:grid-cols-[minmax(0,0.27fr)_minmax(0,0.46fr)_minmax(0,0.27fr)]">
+          {meSquad && <SquadPanel squad={meSquad} role="you" highlightPickId={highlightPickId} />}
           {center}
-          {others[0] && <SquadPanel squad={others[0]} />}
+          {others[0] && (
+            <SquadPanel squad={others[0]} role="opponent" highlightPickId={highlightPickId} />
+          )}
         </div>
       ) : (
-        <div className="hidden gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="grid max-h-[70vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+        <div className="hidden gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+          <div className="grid max-h-[72vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {squads.map((s) => (
-              <SquadPanel key={s.room_player_id} squad={s} compact />
+              <SquadPanel
+                key={s.room_player_id}
+                squad={s}
+                role={s.is_self ? 'you' : 'player'}
+                dense
+                highlightPickId={highlightPickId}
+              />
             ))}
           </div>
           {center}
         </div>
       )}
 
-      {/* Mobile / tablet */}
       <div className="space-y-3 lg:hidden">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {squads.map((s) => (
             <div
               key={s.room_player_id}
-              className={`min-w-[7.5rem] rounded-xl border px-2.5 py-2 ${
-                s.is_self ? 'border-lime-400/40 bg-lime-400/10' : 'border-white/10'
+              className={`min-w-[9.5rem] rounded-xl border px-3 py-2 ${
+                s.is_self ? 'border-[#B9F52C]/50 bg-[#B9F52C]/10' : 'border-[#303238] bg-[#17191E]'
               }`}
             >
-              <p className="truncate text-xs font-semibold">
+              <p className="truncate text-xs font-semibold text-[#F5F5F5]" title={s.display_name}>
                 {s.avatar} {s.display_name}
               </p>
-              <p className="text-[10px] text-white/45">
-                ${s.budget_remaining} · {s.picks_count}/5
+              <p className="text-sm font-display tabular-nums text-[#B9F52C]">${s.budget_remaining}</p>
+              <p className="text-[10px] text-[#A1A1AA]">
+                {s.squad_locked ? 'Locked' : `${s.picks_count}/5`}
               </p>
             </div>
           ))}
@@ -338,7 +492,13 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
         {center}
         <div className="grid gap-2 sm:grid-cols-2">
           {squads.map((s) => (
-            <SquadPanel key={s.room_player_id} squad={s} compact />
+            <SquadPanel
+              key={s.room_player_id}
+              squad={s}
+              role={s.is_self ? 'you' : 'player'}
+              dense
+              highlightPickId={highlightPickId}
+            />
           ))}
         </div>
       </div>

@@ -14,10 +14,11 @@ const LINKS = [
 export function Navbar() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const inRoom = pathname.startsWith('/room/');
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/5 bg-charcoal-950/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
+    <header className="sticky top-0 z-40 border-b border-[#303238]/80 bg-[#0C0D10]/90 backdrop-blur-xl">
+      <div className={`mx-auto flex items-center justify-between gap-2 px-4 ${inRoom ? 'h-12 max-w-[90rem]' : 'h-16 max-w-6xl'}`}>
         <Link
           to="/"
           className="flex items-center gap-2 group"
