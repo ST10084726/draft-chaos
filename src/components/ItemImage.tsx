@@ -39,7 +39,7 @@ export function ItemImage({
   itemId,
   name,
   imageUrl,
-  emoji = '🎲',
+  emoji = '◆',
   attribution,
   size = 'md',
   className = '',

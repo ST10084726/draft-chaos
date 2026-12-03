@@ -24,7 +24,7 @@ export function fallbackPalette(name: string): readonly [string, string] {
 }
 
 /** SVG data-URI avatar used when `imageUrl` is missing or fails to load. */
-export function fallbackImageDataUri(name: string, emoji = '🎲'): string {
+export function fallbackImageDataUri(name: string, emoji = '◆'): string {
   const [bg, accent] = fallbackPalette(name);
   const initial = (name.trim()[0] || '?').toUpperCase();
   const label = emoji.replace(/[<>&"']/g, '');

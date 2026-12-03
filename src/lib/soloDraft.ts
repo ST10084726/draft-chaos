@@ -8,9 +8,11 @@ import {
   type DraftCard,
 } from '@/lib/draftFeasibility';
 import { checkBudgetIntegrity, logBudgetAnomaly, STARTING_BUDGET } from '@/lib/affordability';
+import { PROTECTED_PASSES_START, soloSkipResult } from '@/lib/protectedPasses';
 
 export const SOLO_BUDGET = STARTING_BUDGET;
 export const SOLO_PICKS = 5;
+export const SOLO_PROTECTED_PASSES = PROTECTED_PASSES_START;
 
 export interface SoloPick {
   slot_index: number;
@@ -29,6 +31,7 @@ export interface SoloDraftState {
   index: number;
   budget: number;
   picks: SoloPick[];
+  protectedPasses: number;
   draftTitle: string | null;
   completed: boolean;
   timedOut: boolean;
@@ -112,6 +115,7 @@ export function startSoloDraft(categorySlug: string): SoloDraftState {
     index: 0,
     budget: SOLO_BUDGET,
     picks: [],
+    protectedPasses: SOLO_PROTECTED_PASSES,
     draftTitle: null,
     completed: false,
     timedOut: false,
@@ -187,12 +191,47 @@ export function soloBuy(state: SoloDraftState): SoloDraftState {
 export function soloSkip(state: SoloDraftState): SoloDraftState {
   const check = soloCanSkip(state);
   if (!check.ok || state.completed) return state;
-  const next: SoloDraftState = { ...state, index: state.index + 1 };
-  // If deck exhausted mid-draft, autofill remaining
-  if (next.index >= next.deck.length && next.picks.length < SOLO_PICKS) {
-    return soloAutofill(next, false);
+  const card = soloCurrentCard(state);
+  const skip = soloSkipResult(state.protectedPasses ?? SOLO_PROTECTED_PASSES, {
+    name: card?.name,
+    price: card?.price,
+  });
+
+  // Protected discard: advance without taking the card.
+  if (skip.action === 'discard') {
+    const next: SoloDraftState = {
+      ...state,
+      protectedPasses: skip.nextPasses,
+      index: state.index + 1,
+    };
+    if (next.index >= next.deck.length && next.picks.length < SOLO_PICKS) {
+      return soloAutofill(next, false);
+    }
+    return maybeComplete(next);
   }
-  return maybeComplete(next);
+
+  // No protection: force the current card into the squad for $0.
+  if (!card) return state;
+  const pick: SoloPick = {
+    slot_index: state.picks.length,
+    item_name: card.name,
+    price_paid: 0,
+    is_auto_filled: true,
+    meme_tag: card.meme_tag,
+    description: card.description,
+    image_url: card.image_url,
+    key: card.key,
+  };
+  const forced: SoloDraftState = {
+    ...state,
+    picks: [...state.picks, pick],
+    protectedPasses: 0,
+    index: state.index + 1,
+  };
+  if (forced.index >= forced.deck.length && forced.picks.length < SOLO_PICKS) {
+    return soloAutofill(forced, false);
+  }
+  return maybeComplete(forced);
 }
 
 export function soloAutofill(state: SoloDraftState, timedOut: boolean): SoloDraftState {

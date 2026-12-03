@@ -614,10 +614,13 @@ export interface AuctionPlayerStrip {
   budget_remaining: number;
   picks_count: number;
   gives_remaining?: number;
+  protected_passes?: number;
   is_self: boolean;
   is_spectator: boolean;
   is_connected: boolean;
   is_opener?: boolean;
+  has_passed?: boolean;
+  is_leading?: boolean;
 }
 
 export interface AuctionSquadPick {
@@ -635,6 +638,7 @@ export interface AuctionSquadView {
   avatar: string;
   budget_remaining: number;
   picks_count: number;
+  protected_passes?: number;
   is_self: boolean;
   squad_locked: boolean;
   picks: AuctionSquadPick[];
@@ -655,6 +659,7 @@ export interface AuctionStatePayload {
   me: {
     budget_remaining: number;
     picks_count: number;
+    protected_passes?: number;
     draft_status: string;
     picks: DraftPickView[];
     is_spectator: boolean;
@@ -674,6 +679,7 @@ export interface AuctionStatePayload {
     room_player_id?: string;
     at?: string;
   };
+  last_resolution?: 'skipped' | 'forced' | 'sold' | null;
   players: AuctionPlayerStrip[];
   server_time: string;
   keep_reserve?: boolean;

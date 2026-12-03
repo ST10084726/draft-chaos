@@ -3,8 +3,10 @@ import { Gavel, Loader2, MoreHorizontal, SkipForward } from 'lucide-react';
 import { ItemImage } from '@/components/ItemImage';
 import { BudgetMeter } from '@/components/game/BudgetMeter';
 import { CountdownRing } from '@/components/game/CountdownRing';
+import { PassShields } from '@/components/game/PassShields';
 import { useAuctionState } from '@/hooks/useAuctionState';
 import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
+import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
 import { playSfx, unlockAudio } from '@/lib/sfx';
@@ -67,6 +69,7 @@ function SquadPanel({
       </div>
 
       <BudgetMeter remaining={squad.budget_remaining} starting={STARTING_BUDGET} compact={dense} />
+      <PassShields remaining={squad.protected_passes ?? PROTECTED_PASSES_START} compact={dense} />
 
       <div className={`mt-3 ${dense ? 'space-y-1.5' : 'space-y-2'}`}>
         {slots.map((pick, i) => {
@@ -156,8 +159,12 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [pricePulse, setPricePulse] = useState(false);
   const [highlightPickId, setHighlightPickId] = useState<string | null>(null);
+  const [itemEnterKey, setItemEnterKey] = useState(0);
+  const [soldFlash, setSoldFlash] = useState(false);
   const lastPrice = useRef<number | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
+  const lastResolution = useRef<string | null>(null);
+  const lastItemId = useRef<string | null>(null);
   const actionLock = useRef(false);
 
   const auction = state?.auction;
@@ -183,6 +190,8 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     lastOutcomeAt.current = at;
     setToast(msg);
     if (state?.last_outcome?.kind === 'purchased' || state?.last_outcome?.kind === 'forced') {
+      setSoldFlash(true);
+      window.setTimeout(() => setSoldFlash(false), 450);
       // Brief highlight only — no delay to server progression
       const winner = squads.find((s) => s.room_player_id === state.last_outcome?.room_player_id);
       const newest = winner?.picks?.[winner.picks.length - 1];
@@ -194,6 +203,22 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
     const id = window.setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(id);
   }, [state?.last_outcome, squads]);
+
+  useEffect(() => {
+    const res = state?.last_resolution ?? null;
+    if (!res || res === lastResolution.current) return;
+    lastResolution.current = res;
+    if (res === 'skipped') setToast('Everyone passed. Item skipped.');
+  }, [state?.last_resolution]);
+
+  useEffect(() => {
+    const id = auction?.item?.id ?? null;
+    if (id && id !== lastItemId.current) {
+      lastItemId.current = id;
+      setItemEnterKey((k) => k + 1);
+      setSoldFlash(false);
+    }
+  }, [auction?.item?.id]);
 
   const livePrice = auction?.current_bid ?? auction?.starting_price ?? 0;
   useEffect(() => {
@@ -290,6 +315,8 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
   const durationSec = Number(room.settings?.auction_seconds) > 0
     ? Number(room.settings?.auction_seconds)
     : AUCTION_DURATION_SECONDS;
+  const myPasses = meState?.protected_passes ?? meSquad?.protected_passes ?? PROTECTED_PASSES_START;
+  const passLabel = `PASS (${myPasses}/${PROTECTED_PASSES_START})`;
 
   const center = (
     <section className="relative rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5">
@@ -353,7 +380,10 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,11rem)_1fr] sm:items-center lg:grid-cols-[minmax(0,13rem)_1fr]">
-        <div className="mx-auto w-full max-w-[13rem]">
+        <div
+          key={itemEnterKey}
+          className="relative mx-auto w-full max-w-[13rem] animate-slide-up motion-reduce:animate-none"
+        >
           {item ? (
             <ItemImage
               itemId={item.id}
@@ -369,10 +399,20 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
               …
             </div>
           )}
+          {soldFlash ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-2xl bg-[#0C0D10]/55">
+              <span className="font-display text-2xl uppercase tracking-wide text-[#B9F52C]">
+                {state?.last_resolution === 'forced' || state?.last_outcome?.kind === 'forced'
+                  ? 'FREE PICK'
+                  : 'SOLD'}
+              </span>
+            </div>
+          ) : null}
         </div>
         <div className="space-y-3 text-center sm:text-left">
           <h2
-            className="font-display text-3xl uppercase leading-none text-[#F5F5F5] sm:text-4xl"
+            key={`name-${itemEnterKey}`}
+            className="font-display text-3xl uppercase leading-none text-[#F5F5F5] animate-slide-up motion-reduce:animate-none sm:text-4xl"
             title={item?.name}
           >
             <span className="line-clamp-2">{item?.name ?? '—'}</span>
@@ -440,10 +480,19 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
               aria-keyshortcuts="p"
             >
               <SkipForward className="h-4 w-4" />
-              Pass
+              {passLabel}
             </button>
           </div>
         )}
+        {!meState?.is_leading &&
+          !meState?.is_spectator &&
+          !meSquad?.squad_locked &&
+          !meState?.has_passed &&
+          myPasses <= 0 && (
+            <p className="mt-2 text-center text-xs text-[#FBBF24]">
+              No protection remaining. You may receive this item for free.
+            </p>
+          )}
         {blocked && !meState?.is_leading && !meState?.is_spectator && !meSquad?.squad_locked && !meState?.has_passed && (
           <p className="mt-2 text-center text-xs text-[#A1A1AA]">{blocked}</p>
         )}
@@ -491,6 +540,7 @@ export function AuctionBoard({ room, round, onRoomRefresh }: Props) {
                 {s.avatar} {s.display_name}
               </p>
               <p className="text-sm font-display tabular-nums text-[#B9F52C]">${s.budget_remaining}</p>
+              <PassShields remaining={s.protected_passes ?? PROTECTED_PASSES_START} compact />
               <p className="text-[10px] text-[#A1A1AA]">
                 {s.squad_locked ? 'Locked' : `${s.picks_count}/5`}
               </p>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Draft Chaos Image Review V2.7 — Priority</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0c0d10; color: #f5f5f5; margin: 0; padding: 24px; }
+    h1 { color: #b9f52c; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+    .card { background: #17191e; border: 1px solid #303238; border-radius: 12px; padding: 10px; }
+    img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #222; }
+    .name { font-weight: 700; margin-top: 8px; }
+    .meta { font-size: 12px; color: #a1a1aa; margin-top: 4px; }
+    .ok { color: #b9f52c; } .bad { color: #fb7185; } .warn { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <h1>Priority image review (V2.7)</h1>
+  <p>Confirmed production issues and intended fixes. Full catalog contact sheet regenerates via <code>npm run images:v27</code> when Wikimedia rate limits allow.</p>
+  <div class="grid">
+    <div class="card">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/2/2b/Christian_Cage_Photo_Op_Nightmare_Weekend_Chicago_2025.jpg" alt="Christian Cage" />
+      <div class="name">Christian (WWE)</div>
+      <div class="meta"><span class="ok">FIXED → Christian Cage</span><br/>Was: Christians / Raphael painting</div>
+    </div>
+    <div class="card">
+      <div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#222;border-radius:8px;color:#a1a1aa">No verified image</div>
+      <div class="name">Khal Drogo</div>
+      <div class="meta"><span class="warn">CLEARED incorrect</span><br/>Was: Khaldoon Al Mubarak — awaiting licensed character image</div>
+    </div>
+    <div class="card">
+      <div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#222;border-radius:8px;color:#a1a1aa">No verified image</div>
+      <div class="name">Baela Targaryen</div>
+      <div class="meta"><span class="bad">MISSING</span><br/>No authorised Wikimedia match yet</div>
+    </div>
+    <div class="card">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/0/07/The_Undertaker_US_Marine_Visit_2019_%28cropped%292.jpg" alt="The Undertaker" />
+      <div class="name">The Undertaker</div>
+      <div class="meta"><span class="ok">Already correct</span></div>
+    </div>
+    <div class="card">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/5/5d/Declan_Rice_England_v_Ghana_23_June_2026-150.jpg" alt="Declan Rice" />
+      <div class="name">Declan Rice</div>
+      <div class="meta"><span class="ok">Already correct</span></div>
+    </div>
+  </div>
+</body>
+</html>

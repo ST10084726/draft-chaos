@@ -20,7 +20,8 @@
     "images:verify": "node --env-file=.env scripts/verify-category-images.mjs",
     "images:generate-sql": "node --env-file=.env scripts/generate-image-updates.mjs",
     "categories:v25:sql": "node scripts/generate-v25-sql.mjs",
-    "categories:v25:images": "node scripts/generate-v25-image-sql.mjs"
+    "categories:v25:images": "node scripts/generate-v25-image-sql.mjs",
+    "images:v27": "node --env-file=.env scripts/generate-v27-catalog-images.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

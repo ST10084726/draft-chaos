@@ -4,8 +4,8 @@ import { ArrowLeft, Vote, CreditCard, Trophy, HandMetal, Timer, Ban } from 'luci
 const RULES = [
   { icon: Vote, title: 'Vote a category', body: 'Before each round, five categories drop. Everyone votes, the winner is what you draft from.' },
   { icon: CreditCard, title: 'You get $20', body: 'Virtual money only — no real payments, ever. Spend it across exactly five draft slots.' },
-  { icon: HandMetal, title: 'Buy or skip', body: 'Cards flip one at a time. Bought it? It\'s locked in. Skipped it? Gone forever. No take-backs.' },
-  { icon: Timer, title: 'Beat the clock', body: 'Run out of time and the game auto-fills your remaining slots with whatever you can afford. Merciless.' },
+  { icon: HandMetal, title: 'Bid or Pass', body: 'One shared Live Pick. Bid to raise the price, or Pass. Leading bids cannot self-raise. Accepted bids reset the 30s clock.' },
+  { icon: Timer, title: 'Two protected passes', body: 'Each draft starts with 2 shields. If everyone passes with protection left, the item is skipped and everyone loses one shield. At 0 shields you can still Pass — but you may get the item for free.' },
   { icon: Ban, title: 'Budget rules', body: 'You can\'t overspend or double-buy. You may spend your entire remaining balance — leftover cash is optional, not required.' },
   { icon: Trophy, title: 'The squad votes', body: 'Lineups are revealed, then everyone gets 30 seconds to vote for the best draft — including their own. Most votes wins. Money spent means nothing.' },
 ];

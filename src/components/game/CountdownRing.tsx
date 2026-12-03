@@ -41,16 +41,19 @@ export function CountdownRing({
 
   const max = Math.max(1, durationSec);
   const progress = Math.max(0, Math.min(1, remaining / max));
-  const tone =
-    remaining <= 3 ? 'danger' : remaining <= 5 ? 'warn' : 'ok';
+  // Lime → amber (≤10s) → red (≤5s)
+  const tone = remaining <= 5 ? 'danger' : remaining <= 10 ? 'warn' : 'ok';
   const stroke =
     tone === 'ok' ? '#B9F52C' : tone === 'warn' ? '#FBBF24' : '#FB7185';
   const text =
     tone === 'ok' ? 'text-[#B9F52C]' : tone === 'warn' ? 'text-[#FBBF24]' : 'text-[#FB7185]';
+  const pulse = remaining > 0 && remaining <= 5;
 
   return (
     <div
-      className="relative flex h-[5.25rem] w-[5.25rem] items-center justify-center"
+      className={`relative flex h-[5.25rem] w-[5.25rem] items-center justify-center ${
+        pulse ? 'animate-pulse motion-reduce:animate-none' : ''
+      }`}
       role="timer"
       aria-live="polite"
       aria-atomic="true"
@@ -68,7 +71,7 @@ export function CountdownRing({
           strokeLinecap="round"
           strokeDasharray={C}
           strokeDashoffset={C * (1 - progress)}
-          className="transition-[stroke-dashoffset] duration-200 ease-linear motion-reduce:transition-none"
+          className="transition-[stroke-dashoffset,stroke] duration-200 ease-linear motion-reduce:transition-none"
         />
       </svg>
       <span className={`font-display text-2xl tabular-nums leading-none ${text}`}>{remaining}</span>
