@@ -25,6 +25,12 @@ Matcher bug: V2.2–V2.5 preferred **name-only** Wikipedia before category hints
 - Competitive withdraw does **not** consume protection
 - Solo mirrors the same discard-then-force rules
 
+## Preview / git
+
+- Branch: `feature/pass-images-v2.7` @ `96ab7ba`
+- Preview: https://project-86h9l2c9h-syuren187-4330.vercel.app
+- Production: V2.6 already on `main` — V2.7 waits on SQL
+
 ## Apply order (manual)
 
 1. `scripts/SETUP_PASS_SYSTEM_V2_7.sql`
