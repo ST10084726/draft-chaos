@@ -105,19 +105,54 @@ export async function fetchCategoryReviewProgress(token: string): Promise<Catego
   return (data ?? []) as CategoryReviewProgress[];
 }
 
+const QUEUE_PAGE = 500;
+
+export async function countImageReviewQueue(
+  token: string,
+  options?: { categorySlug?: string; status?: string },
+): Promise<number> {
+  const { data, error } = await getSupabase().rpc('count_image_review_queue', {
+    p_token: token,
+    p_category_slug: options?.categorySlug ?? null,
+    p_status: options?.status ?? 'pending',
+  });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 export async function fetchImageReviewQueue(
   token: string,
-  options?: { categorySlug?: string; status?: string; limit?: number },
+  options?: { categorySlug?: string; status?: string; limit?: number; offset?: number },
 ): Promise<ImageCatalogRow[]> {
   const { data, error } = await getSupabase().rpc('list_image_review_queue', {
     p_token: token,
     p_category_slug: options?.categorySlug ?? null,
     p_status: options?.status ?? 'pending',
-    p_limit: options?.limit ?? 2000,
-    p_offset: 0,
+    p_limit: options?.limit ?? QUEUE_PAGE,
+    p_offset: options?.offset ?? 0,
   });
   if (error) throw error;
   return (data ?? []) as ImageCatalogRow[];
+}
+
+/** Loads full queue (all pages) — avoids silent 1k truncate. */
+export async function fetchImageReviewQueueAll(
+  token: string,
+  options?: { categorySlug?: string; status?: string },
+): Promise<ImageCatalogRow[]> {
+  const all: ImageCatalogRow[] = [];
+  let offset = 0;
+  while (true) {
+    const chunk = await fetchImageReviewQueue(token, {
+      ...options,
+      limit: QUEUE_PAGE,
+      offset,
+    });
+    all.push(...chunk);
+    if (chunk.length < QUEUE_PAGE) break;
+    offset += QUEUE_PAGE;
+  }
+  return all;
 }
 
 export async function approveItemImage(
@@ -130,8 +165,8 @@ export async function approveItemImage(
     licence?: string;
     storagePath?: string | null;
   },
-): Promise<void> {
-  const { error } = await getSupabase().rpc('admin_approve_item_image', {
+): Promise<{ image_url: string }> {
+  const { data, error } = await getSupabase().rpc('admin_approve_item_image', {
     p_token: token,
     p_item_id: itemId,
     p_image_url: imageUrl,
@@ -142,14 +177,18 @@ export async function approveItemImage(
     p_storage_path: meta?.storagePath ?? null,
   });
   if (error) throw error;
+  const row = (data ?? {}) as { image_url?: string };
+  return { image_url: row.image_url ?? imageUrl };
 }
 
-export async function undoItemImage(token: string, itemId: string): Promise<void> {
-  const { error } = await getSupabase().rpc('admin_undo_item_image', {
+export async function undoItemImage(token: string, itemId: string): Promise<{ restored_image_url: string | null }> {
+  const { data, error } = await getSupabase().rpc('admin_undo_item_image', {
     p_token: token,
     p_item_id: itemId,
   });
   if (error) throw error;
+  const row = (data ?? {}) as { restored_image_url?: string | null };
+  return { restored_image_url: row.restored_image_url ?? null };
 }
 
 export type BulkApproveRow = {

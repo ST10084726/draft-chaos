@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminReviewModal } from '@/components/admin/AdminReviewModal';
 import {
   bulkApproveItemImages,
@@ -7,7 +7,8 @@ import {
   fetchImageAdminAuthMode,
   fetchImageCatalogPage,
   fetchImageCatalogSummary,
-  fetchImageReviewQueue,
+  countImageReviewQueue,
+  fetchImageReviewQueueAll,
   resolveImageAdminCredential,
   setStoredImageAdminToken,
   type CategoryReviewProgress,
@@ -15,6 +16,7 @@ import {
   type ImageCatalogSummary,
 } from '@/lib/imageAdminApi';
 import { resolveGameImageUrl } from '@/lib/imageService';
+import { createReviewDraftStore } from '@/lib/reviewDraft';
 import type { BulkApproveRow } from '@/lib/imageAdminApi';
 
 const PAGE_SIZE = 36;
@@ -50,6 +52,8 @@ function AdminImagesDashboard() {
   const [reviewIndex, setReviewIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [stagedUrls, setStagedUrls] = useState<Record<string, string>>({});
+  const [queueTotal, setQueueTotal] = useState(0);
+  const draftStore = useRef(createReviewDraftStore()).current;
 
   const credential = useCallback(
     () => resolveImageAdminCredential() || token.trim(),
@@ -126,13 +130,29 @@ function AdminImagesDashboard() {
 
   async function startReviewQueue() {
     const cred = credential();
-    const q = await fetchImageReviewQueue(cred, {
+    const total = await countImageReviewQueue(cred, {
+      categorySlug: categorySlug || undefined,
+      status: 'pending',
+    }).catch(() => 0);
+    const q = await fetchImageReviewQueueAll(cred, {
       categorySlug: categorySlug || undefined,
       status: 'pending',
     });
     if (!q.length) return;
+    setQueueTotal(total || q.length);
     setReviewQueue(q);
     setReviewIndex(0);
+  }
+
+  function patchReviewItem(itemId: string, patch: Partial<ImageCatalogRow>) {
+    setReviewQueue((q) => (q ? q.map((r) => (r.item_id === itemId ? { ...r, ...patch } : r)) : q));
+    setRows((list) => list.map((r) => (r.item_id === itemId ? { ...r, ...patch } : r)));
+  }
+
+  async function refreshAfterPersist() {
+    const cred = credential();
+    setSummary(await fetchImageCatalogSummary(cred));
+    setProgress(await fetchCategoryReviewProgress(cred));
   }
 
   async function bulkApproveStaged() {
@@ -290,11 +310,16 @@ function AdminImagesDashboard() {
                 disabled={busyId === row.item_id}
                 onClick={async () => {
                   const cred = credential();
-                  const q = await fetchImageReviewQueue(cred, {
+                  const total = await countImageReviewQueue(cred, {
+                    categorySlug: categorySlug || undefined,
+                    status: 'pending',
+                  }).catch(() => 0);
+                  const q = await fetchImageReviewQueueAll(cred, {
                     categorySlug: categorySlug || undefined,
                     status: 'pending',
                   });
                   const idx = q.findIndex((x) => x.item_id === row.item_id);
+                  setQueueTotal(total || q.length);
                   setReviewQueue(q.length ? q : [row]);
                   setReviewIndex(idx >= 0 ? idx : 0);
                 }}
@@ -331,21 +356,16 @@ function AdminImagesDashboard() {
       {reviewQueue ? (
         <AdminReviewModal
           queue={reviewQueue}
+          queueTotal={queueTotal || reviewQueue.length}
           index={reviewIndex}
           token={credential()}
           busy={Boolean(busyId)}
+          draftStore={draftStore}
           onClose={() => setReviewQueue(null)}
           onIndexChange={setReviewIndex}
-          onRefresh={load}
+          onPatchItem={patchReviewItem}
+          onAfterPersist={refreshAfterPersist}
           onStageReplacement={(id, url) => setStagedUrls((s) => ({ ...s, [id]: url }))}
-          onApproved={() => {
-            const id = reviewQueue[reviewIndex]?.item_id;
-            if (id && stagedUrls[id]) {
-              const next = { ...stagedUrls };
-              delete next[id];
-              setStagedUrls(next);
-            }
-          }}
         />
       ) : null}
     </div>

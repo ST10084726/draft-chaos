@@ -387,7 +387,7 @@ report.checks.image_management_v1 = {
 report.ready_for_image_management_v1 = Boolean(report.ready_for_polish_v31 && vImgMgmt);
 const imgMgrV2Probe = report.checks.rpc.image_manager_rules_version;
 const imgMgrV2Data = String(imgMgrV2Probe?.data ?? imgMgrV2Probe?.msg ?? '');
-const vImgMgrV2 = Boolean(imgMgrV2Probe?.exists) && /v2\.0/i.test(imgMgrV2Data);
+const vImgMgrV2 = Boolean(imgMgrV2Probe?.exists) && /v2\.[01]/i.test(imgMgrV2Data);
 report.checks.image_manager_v2 = { ready: vImgMgrV2, version: imgMgrV2Probe?.data ?? null };
 report.summary = {
   anonOk,
@@ -478,6 +478,11 @@ if (!vImgMgmt) {
 if (!vImgMgrV2) {
   report.next_steps.push(
     'Apply Image Manager V2 SQL: scripts/SETUP_IMAGE_MANAGER_V2.sql (review queue, undo, bulk approve, storage grants).',
+  );
+}
+if (vImgMgrV2 && !/v2\.1/i.test(imgMgrV2Data)) {
+  report.next_steps.push(
+    'Apply Image Manager V2.1 SQL: scripts/SETUP_IMAGE_MANAGER_V2_1.sql (full queue count + pagination).',
   );
 }
 if (!seeded || !playable) {
