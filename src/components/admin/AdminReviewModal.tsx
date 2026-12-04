@@ -33,6 +33,8 @@ type Props = {
   onPatchItem: (itemId: string, patch: Partial<ImageCatalogRow>) => void;
   onAfterPersist: () => Promise<void>;
   onStageReplacement?: (itemId: string, url: string) => void;
+  /** Remove approved/rejected item from filtered queue; Save & Next keeps index on next row. */
+  onQueueItemCompleted?: (itemId: string, saveAndNext: boolean) => void;
 };
 
 export function AdminReviewModal(props: Props) {
@@ -265,7 +267,9 @@ export function AdminReviewModal(props: Props) {
       await props.onAfterPersist();
       setSaveState('success');
       setSuccessMsg('Image approved and saved.');
-      if (saveAndNext && props.index < props.queue.length - 1) {
+      if (props.onQueueItemCompleted) {
+        props.onQueueItemCompleted(row.item_id, saveAndNext);
+      } else if (saveAndNext && props.index < props.queue.length - 1) {
         props.onIndexChange(props.index + 1);
       }
     } catch (e) {

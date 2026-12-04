@@ -58,6 +58,7 @@ export type ImageCatalogSummary = {
 export type ImageCatalogRow = {
   item_id: string;
   item_name: string;
+  category_id?: string;
   category_slug: string;
   category_name: string;
   image_url: string | null;
@@ -68,6 +69,15 @@ export type ImageCatalogRow = {
   is_active: boolean;
 };
 
+export type CatalogAdminListOptions = {
+  categoryId?: string | null;
+  categorySlug?: string | null;
+  search?: string;
+  status?: string;
+  limit?: number;
+  offset?: number;
+};
+
 export async function fetchImageCatalogSummary(token: string): Promise<ImageCatalogSummary> {
   const { data, error } = await getSupabase().rpc('get_image_catalog_summary', { p_token: token });
   if (error) throw error;
@@ -76,20 +86,35 @@ export async function fetchImageCatalogSummary(token: string): Promise<ImageCata
 
 export async function fetchImageCatalogPage(
   token: string,
-  options: { categorySlug?: string; search?: string; limit?: number; offset?: number },
+  options: CatalogAdminListOptions,
 ): Promise<ImageCatalogRow[]> {
   const { data, error } = await getSupabase().rpc('list_image_catalog_admin', {
     p_token: token,
-    p_category_slug: options.categorySlug ?? null,
+    p_category_slug: options.categoryId ? null : options.categorySlug ?? null,
+    p_category_id: options.categoryId ?? null,
     p_search: options.search?.trim() || null,
-    p_limit: options.limit ?? 48,
+    p_status: options.status ?? 'all',
+    p_limit: options.limit ?? 30,
     p_offset: options.offset ?? 0,
   });
   if (error) throw error;
   return (data ?? []) as ImageCatalogRow[];
 }
 
+export async function countImageCatalogAdmin(token: string, options: CatalogAdminListOptions): Promise<number> {
+  const { data, error } = await getSupabase().rpc('count_image_catalog_admin', {
+    p_token: token,
+    p_category_slug: options.categoryId ? null : options.categorySlug ?? null,
+    p_category_id: options.categoryId ?? null,
+    p_search: options.search?.trim() || null,
+    p_status: options.status ?? 'all',
+  });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 export type CategoryReviewProgress = {
+  category_id: string;
   category_slug: string;
   category_name: string;
   total_active: number;
@@ -107,13 +132,19 @@ export async function fetchCategoryReviewProgress(token: string): Promise<Catego
 
 const QUEUE_PAGE = 500;
 
-export async function countImageReviewQueue(
-  token: string,
-  options?: { categorySlug?: string; status?: string },
-): Promise<number> {
+export type ReviewQueueOptions = {
+  categoryId?: string | null;
+  categorySlug?: string | null;
+  search?: string;
+  status?: string;
+};
+
+export async function countImageReviewQueue(token: string, options?: ReviewQueueOptions): Promise<number> {
   const { data, error } = await getSupabase().rpc('count_image_review_queue', {
     p_token: token,
-    p_category_slug: options?.categorySlug ?? null,
+    p_category_slug: options?.categoryId ? null : options?.categorySlug ?? null,
+    p_category_id: options?.categoryId ?? null,
+    p_search: options?.search?.trim() || null,
     p_status: options?.status ?? 'pending',
   });
   if (error) throw error;
@@ -122,11 +153,13 @@ export async function countImageReviewQueue(
 
 export async function fetchImageReviewQueue(
   token: string,
-  options?: { categorySlug?: string; status?: string; limit?: number; offset?: number },
+  options?: ReviewQueueOptions & { limit?: number; offset?: number },
 ): Promise<ImageCatalogRow[]> {
   const { data, error } = await getSupabase().rpc('list_image_review_queue', {
     p_token: token,
-    p_category_slug: options?.categorySlug ?? null,
+    p_category_slug: options?.categoryId ? null : options?.categorySlug ?? null,
+    p_category_id: options?.categoryId ?? null,
+    p_search: options?.search?.trim() || null,
     p_status: options?.status ?? 'pending',
     p_limit: options?.limit ?? QUEUE_PAGE,
     p_offset: options?.offset ?? 0,
@@ -136,10 +169,7 @@ export async function fetchImageReviewQueue(
 }
 
 /** Loads full queue (all pages) — avoids silent 1k truncate. */
-export async function fetchImageReviewQueueAll(
-  token: string,
-  options?: { categorySlug?: string; status?: string },
-): Promise<ImageCatalogRow[]> {
+export async function fetchImageReviewQueueAll(token: string, options?: ReviewQueueOptions): Promise<ImageCatalogRow[]> {
   const all: ImageCatalogRow[] = [];
   let offset = 0;
   while (true) {
