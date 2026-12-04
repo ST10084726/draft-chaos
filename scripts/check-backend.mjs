@@ -480,12 +480,12 @@ if (!vImgMgrV2) {
     'Apply Image Manager V2 SQL: scripts/SETUP_IMAGE_MANAGER_V2.sql (review queue, undo, bulk approve, storage grants).',
   );
 }
-if (vImgMgrV2 && !/v2\.1/i.test(imgMgrV2Data)) {
+if (vImgMgrV2 && !/v2\.[12]/i.test(imgMgrV2Data)) {
   report.next_steps.push(
     'Apply Image Manager V2.1 SQL: scripts/SETUP_IMAGE_MANAGER_V2_1.sql (full queue count + pagination).',
   );
 }
-if (vImgMgrV2 && /v2\.1/i.test(imgMgrV2Data) && !/v2\.2/i.test(imgMgrV2Data)) {
+if (vImgMgrV2 && /v2\.[12]/i.test(imgMgrV2Data) && !/v2\.2/i.test(imgMgrV2Data)) {
   report.next_steps.push(
     'Apply Image Manager V2.2 SQL: scripts/SETUP_IMAGE_MANAGER_V2_2.sql (catalog filters, counts, status).',
   );
