@@ -7,6 +7,8 @@ export interface GameImageInput {
   categorySlug?: string | null;
   itemId?: string | null;
   emoji?: string;
+  imageVerified?: boolean | null;
+  imageReviewStatus?: string | null;
 }
 
 const loadFailures: { at: string; url: string; name: string; itemId?: string | null }[] = [];
@@ -19,6 +21,9 @@ export function resolveGameImageUrl(input: GameImageInput): string | null {
     name: input.name,
     imageUrl: input.imageUrl,
     preferRegistry: true,
+    imageVerified: input.imageVerified,
+    imageReviewStatus: input.imageReviewStatus,
+    imageApproved: input.imageReviewStatus === 'approved' || input.imageVerified === true,
   });
   return url?.trim() ? url.trim() : null;
 }

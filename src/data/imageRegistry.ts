@@ -373,9 +373,24 @@ export function resolveCatalogImage(options: {
   name: string;
   imageUrl?: string | null;
   preferRegistry?: boolean;
+  /** When true, DB URL wins over client registry (admin-approved / verified catalog). */
+  imageApproved?: boolean;
+  imageVerified?: boolean | null;
+  imageReviewStatus?: string | null;
 }): string | null {
   const raw = options.imageUrl?.trim() || null;
+  const dbApproved =
+    options.imageApproved === true ||
+    options.imageVerified === true ||
+    options.imageReviewStatus === 'approved';
+  const hostedCatalog =
+    Boolean(raw && /\/storage\/v1\/object\/(?:public|sign)\//i.test(raw));
   const db = raw && !isUnsafeCatalogImageUrl(raw) ? raw : null;
+
+  if ((dbApproved || hostedCatalog) && db) {
+    return db;
+  }
+
   const entry = options.categorySlug
     ? lookupRegistry(options.categorySlug, options.name)
     : lookupRegistry('', options.name);

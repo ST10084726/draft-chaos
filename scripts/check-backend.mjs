@@ -234,6 +234,7 @@ report.checks.rpc = {
   free_pick_rules_version: await probeRpc('free_pick_rules_version', {}),
   image_rules_version: await probeRpc('image_rules_version', {}),
   image_management_rules_version: await probeRpc('image_management_rules_version', {}),
+  image_manager_rules_version: await probeRpc('image_manager_rules_version', {}),
   polish_rules_version: await probeRpc('polish_rules_version', {}),
   get_game_recap_share: await probeRpc('get_game_recap_share', { p_token: 'missing' }),
   create_game_recap_share: await probeRpc('create_game_recap_share', {
@@ -384,6 +385,10 @@ report.checks.image_management_v1 = {
   version: (imgMgmtProbe?.data ?? imgMgmtData.slice(0, 40)) || null,
 };
 report.ready_for_image_management_v1 = Boolean(report.ready_for_polish_v31 && vImgMgmt);
+const imgMgrV2Probe = report.checks.rpc.image_manager_rules_version;
+const imgMgrV2Data = String(imgMgrV2Probe?.data ?? imgMgrV2Probe?.msg ?? '');
+const vImgMgrV2 = Boolean(imgMgrV2Probe?.exists) && /v2\.0/i.test(imgMgrV2Data);
+report.checks.image_manager_v2 = { ready: vImgMgrV2, version: imgMgrV2Probe?.data ?? null };
 report.summary = {
   anonOk,
   seeded,
@@ -468,6 +473,11 @@ if (!v31) {
 if (!vImgMgmt) {
   report.next_steps.push(
     'Apply Image Management SQL: scripts/SETUP_IMAGE_MANAGEMENT.sql, then VITE_IMAGE_ADMIN_ENABLED=true for /admin/images (admin token optional).',
+  );
+}
+if (!vImgMgrV2) {
+  report.next_steps.push(
+    'Apply Image Manager V2 SQL: scripts/SETUP_IMAGE_MANAGER_V2.sql (review queue, undo, bulk approve, storage grants).',
   );
 }
 if (!seeded || !playable) {

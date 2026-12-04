@@ -89,11 +89,47 @@ export async function fetchImageCatalogPage(
   return (data ?? []) as ImageCatalogRow[];
 }
 
+export type CategoryReviewProgress = {
+  category_slug: string;
+  category_name: string;
+  total_active: number;
+  approved: number;
+  pending: number;
+  missing: number;
+  rejected: number;
+};
+
+export async function fetchCategoryReviewProgress(token: string): Promise<CategoryReviewProgress[]> {
+  const { data, error } = await getSupabase().rpc('get_category_review_progress', { p_token: token });
+  if (error) throw error;
+  return (data ?? []) as CategoryReviewProgress[];
+}
+
+export async function fetchImageReviewQueue(
+  token: string,
+  options?: { categorySlug?: string; status?: string; limit?: number },
+): Promise<ImageCatalogRow[]> {
+  const { data, error } = await getSupabase().rpc('list_image_review_queue', {
+    p_token: token,
+    p_category_slug: options?.categorySlug ?? null,
+    p_status: options?.status ?? 'pending',
+    p_limit: options?.limit ?? 2000,
+    p_offset: 0,
+  });
+  if (error) throw error;
+  return (data ?? []) as ImageCatalogRow[];
+}
+
 export async function approveItemImage(
   token: string,
   itemId: string,
   imageUrl: string,
-  meta?: { sourceUrl?: string; attribution?: string; licence?: string },
+  meta?: {
+    sourceUrl?: string;
+    attribution?: string;
+    licence?: string;
+    storagePath?: string | null;
+  },
 ): Promise<void> {
   const { error } = await getSupabase().rpc('admin_approve_item_image', {
     p_token: token,
@@ -103,8 +139,35 @@ export async function approveItemImage(
     p_attribution: meta?.attribution ?? null,
     p_licence: meta?.licence ?? null,
     p_canonical_entity_key: null,
+    p_storage_path: meta?.storagePath ?? null,
   });
   if (error) throw error;
+}
+
+export async function undoItemImage(token: string, itemId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('admin_undo_item_image', {
+    p_token: token,
+    p_item_id: itemId,
+  });
+  if (error) throw error;
+}
+
+export type BulkApproveRow = {
+  item_id: string;
+  image_url: string;
+  source_url?: string | null;
+  attribution?: string | null;
+  licence?: string | null;
+  storage_path?: string | null;
+};
+
+export async function bulkApproveItemImages(token: string, items: BulkApproveRow[]): Promise<number> {
+  const { data, error } = await getSupabase().rpc('admin_bulk_approve_item_images', {
+    p_token: token,
+    p_items: items,
+  });
+  if (error) throw error;
+  return Number((data as { approved?: number })?.approved ?? items.length);
 }
 
 export async function rejectItemImage(token: string, itemId: string, reason: string): Promise<void> {

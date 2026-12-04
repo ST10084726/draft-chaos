@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdminReviewModal } from '@/components/admin/AdminReviewModal';
 import {
-  approveItemImage,
+  bulkApproveItemImages,
   clearStoredImageAdminToken,
+  fetchCategoryReviewProgress,
   fetchImageAdminAuthMode,
   fetchImageCatalogPage,
   fetchImageCatalogSummary,
-  rejectItemImage,
+  fetchImageReviewQueue,
   resolveImageAdminCredential,
   setStoredImageAdminToken,
-  setItemExcluded,
+  type CategoryReviewProgress,
   type ImageCatalogRow,
   type ImageCatalogSummary,
 } from '@/lib/imageAdminApi';
 import { resolveGameImageUrl } from '@/lib/imageService';
+import type { BulkApproveRow } from '@/lib/imageAdminApi';
 
 const PAGE_SIZE = 36;
 const buildAdminEnabled = import.meta.env.VITE_IMAGE_ADMIN_ENABLED === 'true';
@@ -23,32 +26,42 @@ export function AdminImagesPage() {
       <div className="mx-auto max-w-lg px-4 py-20 text-center text-white">
         <h1 className="font-display text-2xl text-[#B9F52C]">Image manager</h1>
         <p className="mt-4 text-sm text-white/60">
-          This deployment was built without{' '}
-          <code className="text-white/80">VITE_IMAGE_ADMIN_ENABLED=true</code>. In the{' '}
-          <strong className="text-white/80">draft-chaos</strong> Vercel project, add that variable
-          for Production, then trigger a new deploy (env vars apply at build time).
+          Set <code className="text-white/80">VITE_IMAGE_ADMIN_ENABLED=true</code> on Vercel and redeploy.
         </p>
       </div>
     );
   }
+  return <AdminImagesDashboard />;
+}
+
+function AdminImagesDashboard() {
   const [token, setToken] = useState(() => resolveImageAdminCredential());
   const [authed, setAuthed] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [tokenRequired, setTokenRequired] = useState<boolean | null>(null);
   const [summary, setSummary] = useState<ImageCatalogSummary | null>(null);
+  const [progress, setProgress] = useState<CategoryReviewProgress[]>([]);
   const [rows, setRows] = useState<ImageCatalogRow[]>([]);
   const [categorySlug, setCategorySlug] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<ImageCatalogRow | null>(null);
-  const [replaceUrl, setReplaceUrl] = useState('');
+  const [reviewQueue, setReviewQueue] = useState<ImageCatalogRow[] | null>(null);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [stagedUrls, setStagedUrls] = useState<Record<string, string>>({});
+
+  const credential = useCallback(
+    () => resolveImageAdminCredential() || token.trim(),
+    [token],
+  );
 
   const load = useCallback(async () => {
-    const credential = resolveImageAdminCredential() || token.trim();
-    const s = await fetchImageCatalogSummary(credential);
+    const cred = credential();
+    const s = await fetchImageCatalogSummary(cred);
     setSummary(s);
-    const list = await fetchImageCatalogPage(credential, {
+    setProgress(await fetchCategoryReviewProgress(cred));
+    const list = await fetchImageCatalogPage(cred, {
       categorySlug: categorySlug || undefined,
       search: search || undefined,
       limit: PAGE_SIZE,
@@ -57,7 +70,7 @@ export function AdminImagesPage() {
     setRows(list);
     setAuthed(true);
     setAuthError(null);
-  }, [token, categorySlug, search, page]);
+  }, [credential, categorySlug, search, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,14 +79,9 @@ export function AdminImagesPage() {
         const mode = await fetchImageAdminAuthMode();
         if (cancelled) return;
         setTokenRequired(mode.require_token);
-        const credential = resolveImageAdminCredential();
-        if (!mode.require_token || credential) {
-          await load();
-        }
+        if (!mode.require_token || credential()) await load();
       } catch (e) {
-        if (!cancelled) {
-          setAuthError(e instanceof Error ? e.message : String(e));
-        }
+        if (!cancelled) setAuthError(e instanceof Error ? e.message : String(e));
       }
     })();
     return () => {
@@ -84,8 +92,24 @@ export function AdminImagesPage() {
   const categories = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of rows) map.set(r.category_slug, r.category_name);
+    for (const p of progress) map.set(p.category_slug, p.category_name);
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [rows]);
+  }, [rows, progress]);
+
+  const activeProgress = useMemo(() => {
+    if (!categorySlug) {
+      const t = progress.reduce(
+        (acc, p) => ({
+          approved: acc.approved + Number(p.approved),
+          total: acc.total + Number(p.total_active),
+        }),
+        { approved: 0, total: 0 },
+      );
+      return t;
+    }
+    const p = progress.find((x) => x.category_slug === categorySlug);
+    return { approved: Number(p?.approved ?? 0), total: Number(p?.total_active ?? 0) };
+  }, [progress, categorySlug]);
 
   async function onLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -100,10 +124,32 @@ export function AdminImagesPage() {
     }
   }
 
-  async function runAction(itemId: string, fn: () => Promise<void>) {
-    setBusyId(itemId);
+  async function startReviewQueue() {
+    const cred = credential();
+    const q = await fetchImageReviewQueue(cred, {
+      categorySlug: categorySlug || undefined,
+      status: 'pending',
+    });
+    if (!q.length) return;
+    setReviewQueue(q);
+    setReviewIndex(0);
+  }
+
+  async function bulkApproveStaged() {
+    const cred = credential();
+    const payload: BulkApproveRow[] = [...selectedIds]
+      .map((id) => {
+        const url = stagedUrls[id];
+        if (!url) return null;
+        return { item_id: id, image_url: url, attribution: 'Bulk image manager approval' };
+      })
+      .filter(Boolean) as BulkApproveRow[];
+    if (!payload.length) return;
+    setBusyId('bulk');
     try {
-      await fn();
+      await bulkApproveItemImages(cred, payload);
+      setSelectedIds(new Set());
+      setStagedUrls({});
       await load();
     } finally {
       setBusyId(null);
@@ -112,72 +158,28 @@ export function AdminImagesPage() {
 
   if (!authed) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16">
-        <h1 className="font-display text-2xl text-[#B9F52C]">Image manager</h1>
-        <p className="mt-2 text-sm text-white/60">
-          {tokenRequired === false ? (
-            <>
-              No admin token is configured. After you apply{' '}
-              <code className="text-white/80">SETUP_IMAGE_MANAGEMENT.sql</code>, reload this page to
-              open the dashboard (access is still limited to{' '}
-              <code className="text-white/80">VITE_IMAGE_ADMIN_ENABLED</code>).
-            </>
-          ) : (
-            <>
-              Enter the admin token (only if{' '}
-              <code className="text-white/80">require_admin_token</code> is enabled in Supabase).
-            </>
-          )}
-        </p>
-        {tokenRequired === false ? (
-          <button
-            type="button"
-            className="mt-8 w-full rounded-xl bg-[#B9F52C] px-4 py-3 text-sm font-bold text-[#0C0D10]"
-            onClick={() => void load()}
-          >
-            Open dashboard
-          </button>
-        ) : (
-          <form onSubmit={onLogin} className="mt-8 space-y-4">
-            <input
-              type="password"
-              autoComplete="off"
-              className="w-full rounded-xl border border-white/10 bg-[#17191E] px-4 py-3 text-sm"
-              placeholder="Admin token (optional if not required)"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-            />
-            {authError ? <p className="text-sm text-pink-400">{authError}</p> : null}
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-[#B9F52C] px-4 py-3 text-sm font-bold text-[#0C0D10]"
-            >
-              Unlock dashboard
-            </button>
-          </form>
-        )}
-        {tokenRequired === false && authError ? (
-          <p className="mt-4 text-sm text-pink-400">{authError}</p>
-        ) : null}
-      </div>
+      <AdminLoginPanel
+        token={token}
+        setToken={setToken}
+        tokenRequired={tokenRequired}
+        authError={authError}
+        onLogin={onLogin}
+        onOpen={() => void load()}
+      />
     );
   }
+
+  const pct =
+    activeProgress.total > 0 ? Math.round((activeProgress.approved / activeProgress.total) * 100) : 0;
 
   return (
     <div className="min-h-screen bg-[#0C0D10] px-4 py-8 text-white">
       <header className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-[#B9F52C]">Image manager</h1>
-          <p className="text-sm text-white/50">Review, approve, and replace catalog images without playing games.</p>
+          <p className="text-sm text-white/50">Fast review: find, upload, validate, store — no redeploy for DB approvals.</p>
         </div>
-        <button
-          type="button"
-          className="text-xs text-white/40 underline"
-          onClick={() => {
-            clearStoredImageAdminToken();
-            setAuthed(false);
-          }}
-        >
+        <button type="button" className="text-xs text-white/40 underline" onClick={() => { clearStoredImageAdminToken(); setAuthed(false); }}>
           Sign out
         </button>
       </header>
@@ -192,268 +194,193 @@ export function AdminImagesPage() {
               ['Missing', summary.missing],
               ['Pending', summary.pending],
               ['Rejected', summary.rejected],
-              ['Enforcement', summary.enforcement_enabled ? 'ON' : 'off'],
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="rounded-xl border border-white/10 bg-[#17191E] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wide text-white/40">{label}</div>
-              <div className="font-display text-xl text-[#F5F5F5]">{value}</div>
+              <div className="text-[10px] uppercase text-white/40">{label}</div>
+              <div className="font-display text-xl">{value}</div>
             </div>
           ))}
         </div>
       ) : null}
 
-      <CatalogFilters
-        categorySlug={categorySlug}
-        categories={categories}
-        search={search}
-        onCategoryChange={(v: string) => {
-          setCategorySlug(v);
-          setPage(0);
-        }}
-        onSearchChange={(v: string) => {
-          setSearch(v);
-          setPage(0);
-        }}
-        onRefresh={() => void load()}
-      />
+      <div className="mx-auto mt-4 max-w-7xl rounded-xl border border-white/10 bg-[#17191E] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>
+            Review progress{categorySlug ? ` · ${categories.find(([s]) => s === categorySlug)?.[1]}` : ' (all)'}
+          </span>
+          <span className="text-[#B9F52C]">
+            {activeProgress.approved}/{activeProgress.total} ({pct}%)
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#0C0D10]">
+          <div className="h-full bg-[#B9F52C] transition-all" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
 
-      <CatalogGrid rows={rows} busyId={busyId} onSelect={setSelected} />
-
-      <div className="mx-auto mt-6 flex max-w-7xl justify-between">
+      <div className="mx-auto mt-6 flex max-w-7xl flex-wrap gap-3">
+        <select
+          className="rounded-lg border border-white/10 bg-[#17191E] px-3 py-2 text-sm"
+          value={categorySlug}
+          onChange={(e) => {
+            setCategorySlug(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All categories</option>
+          {categories.map(([slug, name]) => (
+            <option key={slug} value={slug}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <input
+          className="min-w-[12rem] flex-1 rounded-lg border border-white/10 bg-[#17191E] px-3 py-2 text-sm"
+          placeholder="Search items…"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
+        />
+        <button type="button" className="rounded-lg bg-[#B9F52C] px-4 py-2 text-sm font-bold text-[#0C0D10]" onClick={() => void startReviewQueue()}>
+          Review pending
+        </button>
+        <button type="button" className="rounded-lg bg-white/10 px-4 py-2 text-sm" onClick={() => void load()}>
+          Refresh
+        </button>
         <button
           type="button"
-          disabled={page === 0}
-          className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-30"
-          onClick={() => setPage((p) => Math.max(0, p - 1))}
+          disabled={!selectedIds.size || busyId === 'bulk'}
+          className="rounded-lg border border-[#B9F52C]/50 px-4 py-2 text-sm disabled:opacity-30"
+          onClick={() => void bulkApproveStaged()}
         >
+          Bulk approve ({selectedIds.size})
+        </button>
+      </div>
+
+      <div className="mx-auto mt-6 grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {rows.map((row) => {
+          const src = resolveGameImageUrl({
+            name: row.item_name,
+            imageUrl: row.image_url,
+            categorySlug: row.category_slug,
+            imageVerified: row.image_verified,
+            imageReviewStatus: row.image_review_status,
+          });
+          const checked = selectedIds.has(row.item_id);
+          return (
+            <div key={row.item_id} className="relative">
+              <input
+                type="checkbox"
+                className="absolute left-2 top-2 z-10"
+                checked={checked}
+                onChange={(e) => {
+                  const next = new Set(selectedIds);
+                  if (e.target.checked) next.add(row.item_id);
+                  else next.delete(row.item_id);
+                  setSelectedIds(next);
+                  if (stagedUrls[row.item_id] || row.image_url) {
+                    setStagedUrls((s) => ({ ...s, [row.item_id]: s[row.item_id] ?? row.image_url ?? '' }));
+                  }
+                }}
+              />
+              <button
+                type="button"
+                disabled={busyId === row.item_id}
+                onClick={async () => {
+                  const cred = credential();
+                  const q = await fetchImageReviewQueue(cred, {
+                    categorySlug: categorySlug || undefined,
+                    status: 'pending',
+                  });
+                  const idx = q.findIndex((x) => x.item_id === row.item_id);
+                  setReviewQueue(q.length ? q : [row]);
+                  setReviewIndex(idx >= 0 ? idx : 0);
+                }}
+                className="w-full overflow-hidden rounded-xl border border-white/10 bg-[#17191E] text-left hover:border-[#B9F52C]/40"
+              >
+                <div className="relative aspect-[3/4] bg-[#0C0D10]">
+                  {src ? (
+                    <img src={src} alt="" className="h-full w-full object-cover object-top" loading="lazy" referrerPolicy="no-referrer" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-white/30">No image</div>
+                  )}
+                  <span className="absolute right-1 top-1 rounded bg-black/70 px-1 text-[9px] uppercase">{row.image_review_status}</span>
+                </div>
+                <div className="p-2">
+                  <div className="truncate text-xs font-semibold">{row.item_name}</div>
+                  <div className="truncate text-[10px] text-white/40">{row.category_name}</div>
+                </div>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mx-auto mt-6 flex max-w-7xl justify-between">
+        <button type="button" disabled={page === 0} className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-30" onClick={() => setPage((p) => Math.max(0, p - 1))}>
           Previous
         </button>
         <span className="text-sm text-white/50">Page {page + 1}</span>
-        <button
-          type="button"
-          disabled={rows.length < PAGE_SIZE}
-          className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-30"
-          onClick={() => setPage((p) => p + 1)}
-        >
+        <button type="button" disabled={rows.length < PAGE_SIZE} className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-30" onClick={() => setPage((p) => p + 1)}>
           Next
         </button>
       </div>
 
-      {selected ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12141A] p-6">
-            <h2 className="font-display text-xl">{selected.item_name}</h2>
-            <p className="text-sm text-white/50">
-              {selected.category_name} · {selected.image_review_status}
-            </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="mb-2 text-xs uppercase text-white/40">Current</p>
-                <img
-                  src={
-                    resolveGameImageUrl({
-                      name: selected.item_name,
-                      imageUrl: selected.image_url,
-                      categorySlug: selected.category_slug,
-                    }) ?? undefined
-                  }
-                  alt=""
-                  className="aspect-[3/4] w-full rounded-xl border border-white/10 object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div>
-                <p className="mb-2 text-xs uppercase text-white/40">Replace URL</p>
-                <input
-                  className="w-full rounded-lg border border-white/10 bg-[#0C0D10] px-3 py-2 text-sm"
-                  value={replaceUrl}
-                  onChange={(e) => setReplaceUrl(e.target.value)}
-                  placeholder="https://..."
-                />
-                <CatalogActions
-                  selected={selected}
-                  busyId={busyId}
-                  replaceUrl={replaceUrl}
-                  token={resolveImageAdminCredential() || token}
-                  runAction={runAction}
-                  approveItemImage={approveItemImage}
-                  rejectItemImage={rejectItemImage}
-                  setItemExcluded={setItemExcluded}
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              className="mt-4 text-sm text-white/50 underline"
-              onClick={() => setSelected(null)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
+      {reviewQueue ? (
+        <AdminReviewModal
+          queue={reviewQueue}
+          index={reviewIndex}
+          token={credential()}
+          busy={Boolean(busyId)}
+          onClose={() => setReviewQueue(null)}
+          onIndexChange={setReviewIndex}
+          onRefresh={load}
+          onStageReplacement={(id, url) => setStagedUrls((s) => ({ ...s, [id]: url }))}
+          onApproved={() => {
+            const id = reviewQueue[reviewIndex]?.item_id;
+            if (id && stagedUrls[id]) {
+              const next = { ...stagedUrls };
+              delete next[id];
+              setStagedUrls(next);
+            }
+          }}
+        />
       ) : null}
     </div>
   );
 }
 
-function CatalogFilters(props: {
-  categorySlug: string;
-  categories: [string, string][];
-  search: string;
-  onCategoryChange: (v: string) => void;
-  onSearchChange: (v: string) => void;
-  onRefresh: () => void;
-}) {
-  return (
-    <div className="mx-auto mt-8 flex max-w-7xl flex-wrap gap-3">
-      <select
-        className="rounded-lg border border-white/10 bg-[#17191E] px-3 py-2 text-sm"
-        value={props.categorySlug}
-        onChange={(e) => props.onCategoryChange(e.target.value)}
-      >
-        <option value="">All categories</option>
-        {props.categories.map(([slug, name]) => (
-          <option key={slug} value={slug}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <input
-        className="min-w-[12rem] flex-1 rounded-lg border border-white/10 bg-[#17191E] px-3 py-2 text-sm"
-        placeholder="Search items…"
-        value={props.search}
-        onChange={(e) => props.onSearchChange(e.target.value)}
-      />
-      <button
-        type="button"
-        className="rounded-lg bg-white/10 px-4 py-2 text-sm"
-        onClick={props.onRefresh}
-      >
-        Refresh
-      </button>
-    </div>
-  );
-}
-
-function CatalogGrid(props: {
-  rows: ImageCatalogRow[];
-  busyId: string | null;
-  onSelect: (r: ImageCatalogRow) => void;
-}) {
-  return (
-    <div className="mx-auto mt-6 grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-      {props.rows.map((row) => {
-        const src = resolveGameImageUrl({
-          name: row.item_name,
-          imageUrl: row.image_url,
-          categorySlug: row.category_slug,
-          itemId: row.item_id,
-        });
-        const status = row.image_review_status;
-        return (
-          <button
-            key={row.item_id}
-            type="button"
-            disabled={props.busyId === row.item_id}
-            onClick={() => props.onSelect(row)}
-            className="group overflow-hidden rounded-xl border border-white/10 bg-[#17191E] text-left transition hover:border-[#B9F52C]/40"
-          >
-            <div className="relative aspect-[3/4] bg-[#0C0D10]">
-              {src ? (
-                <img
-                  src={src}
-                  alt=""
-                  className="h-full w-full object-cover object-top"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <CatalogEmptyThumb />
-              )}
-              <span
-                className={`absolute left-1 top-1 rounded px-1.5 py-0.5 text-[9px] uppercase ${
-                  status === 'approved'
-                    ? 'bg-[#B9F52C]/90 text-[#0C0D10]'
-                    : status === 'rejected'
-                      ? 'bg-pink-500/90'
-                      : 'bg-black/70 text-white/80'
-                }`}
-              >
-                {status}
-              </span>
-            </div>
-            <CatalogTileTitle row={row} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function CatalogEmptyThumb() {
-  return <div className="flex h-full items-center justify-center text-xs text-white/30">No image</div>;
-}
-
-function CatalogTileTitle({ row }: { row: ImageCatalogRow }) {
-  return (
-    <div className="p-2">
-      <div className="truncate text-xs font-semibold">{row.item_name}</div>
-      <div className="truncate text-[10px] text-white/40">{row.category_name}</div>
-    </div>
-  );
-}
-
-function CatalogActions(props: {
-  selected: ImageCatalogRow;
-  busyId: string | null;
-  replaceUrl: string;
+function AdminLoginPanel(props: {
   token: string;
-  runAction: (id: string, fn: () => Promise<void>) => Promise<void>;
-  approveItemImage: typeof approveItemImage;
-  rejectItemImage: typeof rejectItemImage;
-  setItemExcluded: typeof setItemExcluded;
+  setToken: (v: string) => void;
+  tokenRequired: boolean | null;
+  authError: string | null;
+  onLogin: (e: React.FormEvent) => void;
+  onOpen: () => void;
 }) {
-  const { selected, token, replaceUrl, runAction } = props;
-  const url = replaceUrl.trim() || selected.image_url || '';
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      <button
-        type="button"
-        className="rounded-lg bg-[#B9F52C] px-3 py-2 text-xs font-bold text-[#0C0D10]"
-        disabled={!url || props.busyId === selected.item_id}
-        onClick={() =>
-          void runAction(selected.item_id, () =>
-            props.approveItemImage(token.trim(), selected.item_id, url, {
-              attribution: 'Human admin approval',
-            }),
-          )
-        }
-      >
-        Approve
-      </button>
-      <button
-        type="button"
-        className="rounded-lg border border-pink-500/50 px-3 py-2 text-xs text-pink-300"
-        onClick={() =>
-          void runAction(selected.item_id, () =>
-            props.rejectItemImage(token.trim(), selected.item_id, 'Incorrect or low quality'),
-          )
-        }
-      >
-        Reject
-      </button>
-      <button
-        type="button"
-        className="rounded-lg border border-white/20 px-3 py-2 text-xs"
-        onClick={() =>
-          void runAction(selected.item_id, () =>
-            props.setItemExcluded(token.trim(), selected.item_id, !selected.is_active),
-          )
-        }
-      >
-        {selected.is_active ? 'Disable item' : 'Re-enable item'}
-      </button>
+    <div className="mx-auto max-w-md px-4 py-16">
+      <h1 className="font-display text-2xl text-[#B9F52C]">Image manager</h1>
+      {props.tokenRequired === false ? (
+        <button type="button" className="mt-8 w-full rounded-xl bg-[#B9F52C] px-4 py-3 text-sm font-bold text-[#0C0D10]" onClick={props.onOpen}>
+          Open dashboard
+        </button>
+      ) : (
+        <form onSubmit={props.onLogin} className="mt-8 space-y-4">
+          <input
+            type="password"
+            className="w-full rounded-xl border border-white/10 bg-[#17191E] px-4 py-3 text-sm"
+            value={props.token}
+            onChange={(e) => props.setToken(e.target.value)}
+          />
+          {props.authError ? <p className="text-sm text-pink-400">{props.authError}</p> : null}
+          <button type="submit" className="w-full rounded-xl bg-[#B9F52C] px-4 py-3 text-sm font-bold text-[#0C0D10]">
+            Unlock
+          </button>
+        </form>
+      )}
     </div>
   );
 }
