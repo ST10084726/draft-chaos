@@ -39,6 +39,11 @@ const CLASSIC: Record<CommentaryTrigger, readonly string[]> = {
 
 const RAGEBAIT: Record<CommentaryTrigger, readonly string[]> = {
   overspend: [
+    'BRO IS NOT SURVIVING THIS ECONOMY',
+    'GENERATIONAL OVERPAY',
+    'IMAGINE PAYING THAT MUCH',
+    'ALL THAT MONEY FOR THAT?',
+    'FINANCIAL DECISIONS WERE MADE',
     'BRO THINKS HE HAS AN UNLIMITED BUDGET',
     'FINANCIAL LITERACY LEFT THE CHAT',
     'EGO IS MORE EXPENSIVE THAN TALENT',
@@ -49,6 +54,8 @@ const RAGEBAIT: Record<CommentaryTrigger, readonly string[]> = {
     'PRICE CHECK: YOUR DIGNITY',
   ],
   low_budget: [
+    'YOUR BUDGET HAS LEFT THE CHAT',
+    'BRO IS NOT SURVIVING THIS ECONOMY',
     'BRO IS NOW ACCEPTING DONATIONS',
     'FINANCIALLY FINISHED',
     'BUDGET HAS LEFT THE CHAT',
@@ -73,12 +80,15 @@ const RAGEBAIT: Record<CommentaryTrigger, readonly string[]> = {
     'THAT WAS NEVER YOURS',
   ],
   bidding_war: [
+    'SOMEONE REVOKE HIS BIDDING PRIVILEGES',
+    'THIS SQUAD IS FIGHTING FOR LAST PLACE',
     'THIS IS PERSONAL NOW',
     'THEY ARE FIGHTING FOR A JPEG',
     'EGO WAR IN PROGRESS',
     'SOMEONE CALL A REF',
     'TWO COOKS. ONE PAN.',
     'THE GROUP CHAT IS WATCHING',
+    'THE GROUP CHAT WILL NEVER FORGET THIS',
   ],
   cheap_buy: [
     'ROBBERY IN BROAD DAYLIGHT',
@@ -125,6 +135,7 @@ const RAGEBAIT: Record<CommentaryTrigger, readonly string[]> = {
     'AFK TAX COLLECTED',
   ],
   squad_locked: [
+    'BRO THINKS HE IS BUILDING THE AVENGERS',
     'SQUAD LOCKED. JUDGEMENT DAY SOON.',
     '5/5 AND STILL QUESTIONABLE',
     'LINEUP SUBMITTED TO THE COURT OF PUBLIC OPINION',
