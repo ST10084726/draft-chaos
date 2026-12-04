@@ -15,7 +15,8 @@
     "test:unit": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
     "backend:check": "node --env-file=.env scripts/check-backend.mjs",
-    "images:audit": "node --env-file=.env scripts/audit-category-images.mjs",
+    "images:audit": "node --env-file=.env scripts/image-management/audit-full.mjs --probe-limit=200",
+    "images:audit:full": "node --env-file=.env scripts/image-management/audit-full.mjs --probe-all",
     "images:enrich": "node --env-file=.env scripts/enrich-category-images.mjs",
     "images:verify": "node --env-file=.env scripts/verify-category-images.mjs",
     "images:generate-sql": "node --env-file=.env scripts/generate-image-updates.mjs",
@@ -25,9 +26,9 @@
     "images:v28:audit": "node --env-file=.env scripts/audit-category-images-v2-8.mjs",
     "images:v28": "node --env-file=.env scripts/generate-v28-catalog-images.mjs",
     "images:resolve": "node --env-file=.env scripts/generate-v28-catalog-images.mjs",
-    "images:validate": "node --env-file=.env scripts/validate-category-images-v3.mjs",
-    "images:report": "node --env-file=.env scripts/validate-category-images-v3.mjs",
-    "images:check": "node --env-file=.env scripts/validate-category-images-v3.mjs"
+    "images:validate": "node scripts/image-management/validate.mjs",
+    "images:report": "node --env-file=.env scripts/image-management/audit-full.mjs --probe-limit=200",
+    "images:check": "node --env-file=.env scripts/image-management/check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

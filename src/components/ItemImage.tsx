@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { fallbackImageDataUri, resolveItemImage } from '@/lib/images';
+import { recordImageLoadFailure, resolveGameImageUrl } from '@/lib/imageService';
 
 export type ItemImageSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero' | 'portrait';
 
@@ -87,6 +88,10 @@ export function ItemImage({
         onLoad={() => setLoaded(true)}
         onError={() => {
           if (!failed) {
+            recordImageLoadFailure(
+              { name, imageUrl, categorySlug, itemId },
+              resolveGameImageUrl({ name, imageUrl, categorySlug, itemId }) ?? src,
+            );
             setFailed(true);
             setLoaded(true);
             setSrc(fallback);

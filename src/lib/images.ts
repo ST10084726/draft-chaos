@@ -65,7 +65,7 @@ export function resolveItemImage(options: {
     categorySlug: options.categorySlug,
     name: options.name,
     imageUrl: options.imageUrl,
-    preferRegistry: options.preferRegistry,
+    preferRegistry: options.preferRegistry ?? true,
   });
   if (catalog && catalog.trim().length > 0) {
     return catalog.trim();

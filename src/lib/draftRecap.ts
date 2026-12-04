@@ -1,5 +1,5 @@
 import { formatAcquisitionPrice, sumActualSpending } from '@/lib/acquisitionPrice';
-import { resolveCatalogImage } from '@/data/imageRegistry';
+import { resolveGameImageUrl } from '@/lib/imageService';
 
 export type RecapFormat = 'portrait' | 'landscape' | 'story';
 
@@ -189,13 +189,11 @@ async function drawSquadCard(
 
     const imgH = slotH - 36;
     if (pick) {
-      const resolved =
-        resolveCatalogImage({
-          categorySlug,
-          name: pick.item_name,
-          imageUrl: pick.image_url,
-          preferRegistry: true,
-        }) ?? pick.image_url ?? '';
+      const resolved = resolveGameImageUrl({
+        categorySlug,
+        name: pick.item_name,
+        imageUrl: pick.image_url,
+      }) ?? pick.image_url ?? '';
       const img = images.get(resolved) ?? null;
       if (img) {
         drawCover(ctx, img, sx + 2, slotY + 2, slotW - 4, imgH - 2, 12);
@@ -238,11 +236,10 @@ export async function renderDraftRecap(
   for (const squad of squads) {
     for (const pick of squad.picks) {
       const resolved =
-        resolveCatalogImage({
+        resolveGameImageUrl({
           categorySlug: payload.category_slug,
           name: pick.item_name,
           imageUrl: pick.image_url,
-          preferRegistry: true,
         }) ?? pick.image_url;
       if (resolved) urls.add(resolved);
     }

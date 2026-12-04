@@ -10,16 +10,20 @@ import { SoloPage } from '@/pages/SoloPage';
 import { RecapPage } from '@/pages/RecapPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { ImageAuditPage } from '@/pages/dev/ImageAuditPage';
+import { AdminImagesPage } from '@/pages/admin/AdminImagesPage';
+
+const imageAdminEnabled = import.meta.env.VITE_IMAGE_ADMIN_ENABLED === 'true';
 
 function App() {
   const { pathname } = useLocation();
   const inRoom = pathname.startsWith('/room/');
   const isDevAudit = import.meta.env.DEV && pathname.startsWith('/dev/');
+  const isImageAdmin = imageAdminEnabled && pathname.startsWith('/admin/images');
 
   return (
     <div className="min-h-screen flex flex-col">
-      {!isDevAudit && <Navbar />}
-      {!inRoom && !isDevAudit && <MessageTicker />}
+      {!isDevAudit && !isImageAdmin && <Navbar />}
+      {!inRoom && !isDevAudit && !isImageAdmin && <MessageTicker />}
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -32,6 +36,9 @@ function App() {
           <Route path="/recap/:token" element={<RecapPage />} />
           {import.meta.env.DEV ? (
             <Route path="/dev/image-audit" element={<ImageAuditPage />} />
+          ) : null}
+          {imageAdminEnabled ? (
+            <Route path="/admin/images" element={<AdminImagesPage />} />
           ) : null}
           <Route path="*" element={<PlaceholderPage title="404" emoji="🌀" blurb="This page drifted out of bounds." />} />
         </Routes>

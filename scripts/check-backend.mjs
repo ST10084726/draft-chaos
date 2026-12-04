@@ -233,6 +233,7 @@ report.checks.rpc = {
   pass_rules_version: await probeRpc('pass_rules_version', {}),
   free_pick_rules_version: await probeRpc('free_pick_rules_version', {}),
   image_rules_version: await probeRpc('image_rules_version', {}),
+  image_management_rules_version: await probeRpc('image_management_rules_version', {}),
   polish_rules_version: await probeRpc('polish_rules_version', {}),
   get_game_recap_share: await probeRpc('get_game_recap_share', { p_token: 'missing' }),
   create_game_recap_share: await probeRpc('create_game_recap_share', {
@@ -375,6 +376,14 @@ report.ready_for_pass_v27 = Boolean(report.ready_for_gameplay_v26 && v27);
 report.ready_for_free_pick_v29 = Boolean(report.ready_for_pass_v27 && v29);
 report.ready_for_image_v30 = Boolean(report.ready_for_free_pick_v29 && v30);
 report.ready_for_polish_v31 = Boolean(report.ready_for_image_v30 && v31);
+const imgMgmtProbe = report.checks.rpc.image_management_rules_version;
+const imgMgmtData = String(imgMgmtProbe?.data ?? imgMgmtProbe?.msg ?? '');
+const vImgMgmt = Boolean(imgMgmtProbe?.exists) && /v1\.[01]/i.test(imgMgmtData);
+report.checks.image_management_v1 = {
+  ready: vImgMgmt,
+  version: (imgMgmtProbe?.data ?? imgMgmtData.slice(0, 40)) || null,
+};
+report.ready_for_image_management_v1 = Boolean(report.ready_for_polish_v31 && vImgMgmt);
 report.summary = {
   anonOk,
   seeded,
@@ -393,6 +402,7 @@ report.summary = {
   v29,
   v30,
   v31,
+  image_management_v1: vImgMgmt,
   realtimeOk,
   rlsOk,
   categories: report.checks.catalog.category_count,
@@ -453,6 +463,11 @@ if (!v30) {
 if (!v31) {
   report.next_steps.push(
     'Apply Final Polish V3.1 SQL: scripts/UPDATE_FOOD_IMAGES_V3_1.sql then scripts/SETUP_FINAL_POLISH.sql. Production merge waits on this.',
+  );
+}
+if (!vImgMgmt) {
+  report.next_steps.push(
+    'Apply Image Management SQL: scripts/SETUP_IMAGE_MANAGEMENT.sql, then VITE_IMAGE_ADMIN_ENABLED=true for /admin/images (admin token optional).',
   );
 }
 if (!seeded || !playable) {
