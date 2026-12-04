@@ -30,12 +30,14 @@ import {
   soloCanSkip,
   soloCurrentCard,
   soloSkip,
+  buildSoloDeckFromPlayable,
   startSoloDraft,
   type SoloDraftState,
   SOLO_BUDGET,
   SOLO_PROTECTED_PASSES,
 } from '@/lib/soloDraft';
 import { fetchCategoryImageMap } from '@/lib/catalogImages';
+import { fetchCategoryPlayableDeck } from '@/lib/catalogPlayableApi';
 import { soloDraftAchievements, soloFeedbackLine } from '@/lib/soloAchievements';
 import { shareSoloDraft } from '@/lib/shareSoloDraft';
 
@@ -107,15 +109,29 @@ export function SoloPage() {
     playSfx('click');
     setSelectedSlug(cat.slug);
     skipStreak.current = 0;
-    const next = startSoloDraft(cat.slug);
-    setDraft(next);
+    setPhase('draft');
     setEndsAt(
       prefs.timerEnabled
         ? new Date(Date.now() + prefs.timerSeconds * 1000).toISOString()
         : null,
     );
-    setPhase('draft');
     void (async () => {
+      const seed = `${cat.slug}-${Date.now()}`;
+      try {
+        const dbDeck = await fetchCategoryPlayableDeck(cat.slug);
+        if (dbDeck) {
+          setDraft({
+            ...startSoloDraft(cat.slug),
+            categorySlug: cat.slug,
+            deck: buildSoloDeckFromPlayable(dbDeck, seed),
+          });
+          return;
+        }
+      } catch {
+        /* fall back to bundled category */
+      }
+      const next = startSoloDraft(cat.slug);
+      setDraft(next);
       try {
         const imageMap = await fetchCategoryImageMap(cat.slug);
         setDraft((prev) => {

@@ -61,12 +61,33 @@ export type ImageCatalogRow = {
   category_id?: string;
   category_slug: string;
   category_name: string;
+  price?: number;
+  description?: string | null;
+  source_franchise?: string | null;
+  meme_tag?: string | null;
   image_url: string | null;
+  image_source_url?: string | null;
+  image_attribution?: string | null;
   image_review_status: string;
   image_verified: boolean;
   approved_asset_id: string | null;
   canonical_entity_key: string | null;
   is_active: boolean;
+};
+
+export type CatalogItemWritePayload = {
+  categoryId: string;
+  name: string;
+  price: number;
+  description: string;
+  sourceFranchise: string;
+  memeTag: string;
+  family?: string | null;
+  isActive: boolean;
+  imageUrl: string;
+  imageSourceUrl: string;
+  imageAttribution: string;
+  approveImage: boolean;
 };
 
 export type CatalogAdminListOptions = {
@@ -255,4 +276,49 @@ export async function setItemExcluded(token: string, itemId: string, exclude: bo
     p_exclude: exclude,
   });
   if (error) throw error;
+}
+
+function writePayloadToRpc(p: CatalogItemWritePayload) {
+  return {
+    p_category_id: p.categoryId,
+    p_name: p.name.trim(),
+    p_price: p.price,
+    p_description: p.description,
+    p_source_franchise: p.sourceFranchise.trim() || null,
+    p_meme_tag: p.memeTag || null,
+    p_family: p.family ?? null,
+    p_is_active: p.isActive,
+    p_image_url: p.imageUrl.trim() || null,
+    p_image_source_url: p.imageSourceUrl.trim() || null,
+    p_image_attribution: p.imageAttribution.trim() || null,
+    p_approve_image: p.approveImage,
+  };
+}
+
+export async function createCatalogItem(
+  token: string,
+  payload: CatalogItemWritePayload,
+): Promise<{ item_id: string; item_name: string }> {
+  const { data, error } = await getSupabase().rpc('admin_create_catalog_item', {
+    p_token: token,
+    ...writePayloadToRpc(payload),
+  });
+  if (error) throw error;
+  const row = (data ?? {}) as { item_id?: string; item_name?: string };
+  if (!row.item_id) throw new Error('Create failed — no item returned.');
+  return { item_id: row.item_id, item_name: row.item_name ?? payload.name };
+}
+
+export async function updateCatalogItem(
+  token: string,
+  itemId: string,
+  payload: CatalogItemWritePayload,
+): Promise<void> {
+  const { data, error } = await getSupabase().rpc('admin_update_catalog_item', {
+    p_token: token,
+    p_item_id: itemId,
+    ...writePayloadToRpc(payload),
+  });
+  if (error) throw error;
+  if (!(data as { ok?: boolean })?.ok) throw new Error('Update failed.');
 }

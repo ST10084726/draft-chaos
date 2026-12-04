@@ -74,6 +74,10 @@ export function pickDraftTitle(budgetRemaining: number, timedOut: boolean): stri
   return 'Aura Farming FC';
 }
 
+export function buildSoloDeckFromPlayable(cards: DraftCard[], seed: string): DraftCard[] {
+  return shuffleDeck(cards, seed);
+}
+
 export function buildSoloDeck(
   category: CategoryDef,
   seed = `${category.slug}-${Date.now()}`,

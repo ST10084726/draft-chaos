@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AdminCatalogItemModal } from '@/components/admin/AdminCatalogItemModal';
 import { AdminCategoryCombobox } from '@/components/admin/AdminCategoryCombobox';
 import { AdminReviewModal } from '@/components/admin/AdminReviewModal';
+import { defaultCatalogItemForm } from '@/lib/catalogItemForm';
 import {
   bulkApproveItemImages,
   clearStoredImageAdminToken,
@@ -82,6 +84,10 @@ function AdminImagesDashboard() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [stagedUrls, setStagedUrls] = useState<Record<string, string>>({});
   const [queueTotal, setQueueTotal] = useState(0);
+  const [catalogModal, setCatalogModal] = useState<null | { mode: 'add' | 'edit'; row?: ImageCatalogRow }>(
+    null,
+  );
+  const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const draftStore = useRef(createReviewDraftStore()).current;
   const catalogLoadSeq = useRef(0);
 
@@ -333,8 +339,8 @@ function AdminImagesDashboard() {
     <div className="min-h-screen bg-[#0C0D10] px-4 py-8 text-white">
       <header className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-[#B9F52C]">Image manager</h1>
-          <p className="text-sm text-white/50">Fast review: find, upload, validate, store — no redeploy for DB approvals.</p>
+          <h1 className="font-display text-3xl text-[#B9F52C]">Catalog manager</h1>
+          <p className="text-sm text-white/50">Review images, add items, and edit the live Supabase catalog — no redeploy for DB changes.</p>
         </div>
         <button
           type="button"
@@ -397,7 +403,24 @@ function AdminImagesDashboard() {
         ) : null}
       </div>
 
+      {flashMessage ? (
+        <p className="mx-auto mt-4 max-w-7xl rounded-lg border border-[#B9F52C]/40 bg-[#B9F52C]/10 px-4 py-2 text-sm text-[#B9F52C]">
+          {flashMessage}
+        </p>
+      ) : null}
+
       <div className="mx-auto mt-6 flex max-w-7xl flex-wrap items-end gap-3">
+        <button
+          type="button"
+          className="rounded-lg bg-[#B9F52C] px-4 py-2 text-sm font-bold text-[#0C0D10]"
+          onClick={() =>
+            setCatalogModal({
+              mode: 'add',
+            })
+          }
+        >
+          + Add item
+        </button>
         <AdminCategoryCombobox
           options={categoryOptions}
           selectedId={categoryId}
@@ -471,6 +494,7 @@ function AdminImagesDashboard() {
         setSelectedIds={setSelectedIds}
         setStagedUrls={setStagedUrls}
         onOpenItem={(id) => void openReviewQueue(id)}
+        onEditItem={(row) => setCatalogModal({ mode: 'edit', row })}
       />
 
       <div className="mx-auto mt-6 flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -486,6 +510,28 @@ function AdminImagesDashboard() {
           onPage={setPage}
         />
       </div>
+
+      {catalogModal ? (
+        <AdminCatalogItemModal
+          mode={catalogModal.mode}
+          token={credential()}
+          categoryOptions={categoryOptions}
+          editItemId={catalogModal.row?.item_id}
+          editRow={catalogModal.row}
+          initial={defaultCatalogItemForm({
+            categoryId: categoryId ?? '',
+            categorySlug: categorySlug ?? '',
+          })}
+          onClose={() => setCatalogModal(null)}
+          onSaved={(msg) => {
+            setFlashMessage(msg);
+            void refreshAfterPersist();
+          }}
+          onSaveAndAnother={() => {
+            setFlashMessage('Ready for another item.');
+          }}
+        />
+      ) : null}
 
       {reviewQueue ? (
         <AdminReviewModal
@@ -516,6 +562,7 @@ function CatalogGrid(props: {
   setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   setStagedUrls: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   onOpenItem: (itemId: string) => void;
+  onEditItem: (row: ImageCatalogRow) => void;
 }) {
   if (!props.loading && props.rows.length === 0) {
     return (
@@ -535,9 +582,19 @@ function CatalogGrid(props: {
         const checked = props.selectedIds.has(row.item_id);
         return (
           <div key={row.item_id} className="relative">
-            <input
-              type="checkbox"
-              className="absolute left-2 top-2 z-10"
+              <button
+                type="button"
+                className="absolute right-2 top-2 z-10 rounded bg-black/70 px-2 py-0.5 text-[9px] uppercase text-white/80 hover:text-[#B9F52C]"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onEditItem(row);
+                }}
+              >
+                Edit
+              </button>
+              <input
+                type="checkbox"
+                className="absolute left-2 top-2 z-10"
               checked={checked}
               onChange={(e) => {
                 props.setSelectedIds((prev) => {
