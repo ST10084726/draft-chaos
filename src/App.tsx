@@ -12,13 +12,11 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { ImageAuditPage } from '@/pages/dev/ImageAuditPage';
 import { AdminImagesPage } from '@/pages/admin/AdminImagesPage';
 
-const imageAdminEnabled = import.meta.env.VITE_IMAGE_ADMIN_ENABLED === 'true';
-
 function App() {
   const { pathname } = useLocation();
   const inRoom = pathname.startsWith('/room/');
   const isDevAudit = import.meta.env.DEV && pathname.startsWith('/dev/');
-  const isImageAdmin = imageAdminEnabled && pathname.startsWith('/admin/images');
+  const isImageAdmin = pathname.startsWith('/admin/images');
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -37,9 +35,7 @@ function App() {
           {import.meta.env.DEV ? (
             <Route path="/dev/image-audit" element={<ImageAuditPage />} />
           ) : null}
-          {imageAdminEnabled ? (
-            <Route path="/admin/images" element={<AdminImagesPage />} />
-          ) : null}
+          <Route path="/admin/images" element={<AdminImagesPage />} />
           <Route path="*" element={<PlaceholderPage title="404" emoji="🌀" blurb="This page drifted out of bounds." />} />
         </Routes>
       </main>

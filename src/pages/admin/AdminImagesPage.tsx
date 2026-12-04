@@ -15,8 +15,22 @@ import {
 import { resolveGameImageUrl } from '@/lib/imageService';
 
 const PAGE_SIZE = 36;
+const buildAdminEnabled = import.meta.env.VITE_IMAGE_ADMIN_ENABLED === 'true';
 
 export function AdminImagesPage() {
+  if (!buildAdminEnabled && !import.meta.env.DEV) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center text-white">
+        <h1 className="font-display text-2xl text-[#B9F52C]">Image manager</h1>
+        <p className="mt-4 text-sm text-white/60">
+          This deployment was built without{' '}
+          <code className="text-white/80">VITE_IMAGE_ADMIN_ENABLED=true</code>. In the{' '}
+          <strong className="text-white/80">draft-chaos</strong> Vercel project, add that variable
+          for Production, then trigger a new deploy (env vars apply at build time).
+        </p>
+      </div>
+    );
+  }
   const [token, setToken] = useState(() => resolveImageAdminCredential());
   const [authed, setAuthed] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
