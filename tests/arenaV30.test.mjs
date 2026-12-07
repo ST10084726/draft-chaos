@@ -18,15 +18,18 @@ describe('Gameplay UX layout contracts', () => {
     assert.match(board, /cannot_afford_next_bid/);
   });
 
-  it('mobile shell keeps bottom navigation', () => {
+  it('mobile shell keeps bottom navigation without history tab', () => {
     assert.match(board, /arena-mobile-nav/);
     assert.match(board, /mobileTab/);
+    assert.doesNotMatch(board, /history.*History/);
+    assert.match(board, /ArenaCompactOpponentCard/);
   });
 });
 
 describe('auction status labels', () => {
-  it('maps cannot_afford', () => {
+  it('maps auto_passed from cannot_afford', () => {
     assert.equal(auctionStatusLabel('cannot_afford'), 'Cannot afford');
+    assert.equal(auctionStatusLabel('auto_passed'), 'Cannot afford');
   });
   it('maps ready', () => {
     assert.equal(auctionStatusLabel('ready'), 'Ready to bid');

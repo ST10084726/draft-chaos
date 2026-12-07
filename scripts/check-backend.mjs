@@ -457,7 +457,7 @@ if (!v26) {
 }
 if (!v27) {
   report.next_steps.push(
-    'Apply Auction Zero-Start V2.8.1 SQL: scripts/SETUP_AUCTION_ZERO_START_V2_8_1.sql (after V2.8). Fixes starting_price CHECK for $0.',
+    'Apply Auction Zero-Start V2.8.2 SQL: scripts/SETUP_AUCTION_ZERO_START_V2_8_2.sql (idempotent; after V2.8). Parity for $0 starts + bid constraints.',
   );
 }
 if (!v30) {

@@ -60,7 +60,13 @@ export function RoundResults({ state, isHost, busy, onNextRound }: Props) {
           <Trophy className="h-8 w-8" />
         </div>
         <p className="font-display text-3xl uppercase text-lime-300 sm:text-4xl">
-          {noVotes ? 'No Votes Submitted' : payload.is_draw ? 'Draw' : 'Round Winner'}
+          {noVotes
+            ? 'No Votes Submitted'
+            : payload.is_draw || winners.length > 1
+              ? winners.length > 1 && (payload.winner_count ?? winners.length) === winners.length
+                ? "It's a draw"
+                : 'Joint winners'
+              : 'Round winner'}
         </p>
         <p className="mt-2 font-display text-xl uppercase text-grape-300">{noVotes ? 'DEMOCRACY IS COOKED' : award}</p>
         <p className="mt-2 text-sm text-white/60">{payload.headline}</p>

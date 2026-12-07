@@ -15,7 +15,7 @@ import {
   type RecapFormat,
 } from '@/lib/draftRecap';
 import { createGameRecapShare } from '@/lib/recapApi';
-import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
+import { competitionRanksByScore, sessionWinnerHeadline } from '@/lib/sessionRanking';
 import { playSfx } from '@/lib/sfx';
 import { Loader2, Share2, RotateCcw, Home, Trophy, Download, Link2, User } from 'lucide-react';
 
@@ -32,12 +32,16 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [format, setFormat] = useState<RecapFormat>('portrait');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const top = state.leaderboard[0];
-  const winnerLineup = state.lineups.find((l) => l.room_player_id === top?.room_player_id);
+  const rankedLeaderboard = useMemo(() => competitionRanksByScore(state.leaderboard), [state.leaderboard]);
+  const winnerHeadline = useMemo(() => sessionWinnerHeadline(rankedLeaderboard), [rankedLeaderboard]);
+  const champions = rankedLeaderboard.filter((r) => r.rank === 1);
+  const primary = champions[0];
   const myAchievements = useMemo(() => computeAchievements(state), [state]);
   const allAchievements = useMemo(() => computePlayerAchievements(state), [state]);
   const [meme] = useState(() =>
-    forceMeme(top?.room_player_id === state.me_room_player_id ? 'session_win' : 'round_loss'),
+    forceMeme(
+      champions.some((c) => c.room_player_id === state.me_room_player_id) ? 'session_win' : 'round_loss',
+    ),
   );
 
   const recapPayload = useMemo(
@@ -99,7 +103,7 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
     }
   };
 
-  const podium = state.leaderboard.slice(0, 3);
+  const podium = rankedLeaderboard.slice(0, 3);
 
   return (
     <div className="relative mx-auto max-w-3xl space-y-5 overflow-hidden animate-slide-up">
@@ -137,51 +141,59 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
         </div>
       )}
 
-      {top && (
+      {champions.length > 0 && (
         <article className="glass-strong rounded-3xl p-5 text-center">
-          <p className="text-xs font-display uppercase text-grape-300">Overall winner</p>
-          <p className="mt-2 text-4xl">{top.avatar}</p>
-          <p className="mt-2 font-display text-2xl uppercase">{top.display_name}</p>
-          <p className="mt-1 font-display text-xl text-lime-300">{top.score} pts</p>
-          <p className="mt-1 text-xs text-white/50">
-            {top.rounds_won} rounds won · {top.votes_received} votes received
+          <p className="text-xs font-display uppercase text-grape-300">
+            {winnerHeadline.kind === 'complete_draw'
+              ? "It's a draw"
+              : winnerHeadline.kind === 'joint'
+                ? 'Joint winners'
+                : 'Overall winner'}
           </p>
-          {(allAchievements.get(top.room_player_id) ?? []).length > 0 && (
+          <div className="mt-4 flex flex-wrap justify-center gap-4">
+            {champions.map((champ) => {
+              const lineup = state.lineups.find((l) => l.room_player_id === champ.room_player_id);
+              return (
+                <div key={champ.room_player_id} className="min-w-[10rem] max-w-[14rem]">
+                  <p className="text-4xl">{champ.avatar}</p>
+                  <p className="mt-2 font-display text-xl uppercase">{champ.display_name}</p>
+                  <p className="mt-1 font-display text-lg text-lime-300">{champ.score} pts</p>
+                  <p className="mt-1 text-xs text-white/50">
+                    {champ.rounds_won} rounds won · {champ.votes_received} votes
+                  </p>
+                  {lineup && (
+                    <ul className="mt-3 flex justify-center gap-1.5 overflow-x-auto">
+                      {lineup.picks.map((pick) => (
+                        <li key={pick.slot_index} className="w-14 shrink-0">
+                          <ItemImage
+                            itemId={pick.category_item_id}
+                            name={pick.item_name}
+                            imageUrl={pick.image_url}
+                            categorySlug={state.round?.selected_category_slug}
+                            size="sm"
+                            className="mx-auto"
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {primary && (allAchievements.get(primary.room_player_id) ?? []).length > 0 && (
             <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              {(allAchievements.get(top.room_player_id) ?? []).slice(0, 4).map((b) => (
+              {(allAchievements.get(primary.room_player_id) ?? []).slice(0, 4).map((b) => (
                 <span key={b.id} className="chip text-[10px]">
                   {b.emoji} {b.title}
                 </span>
               ))}
             </div>
           )}
-          {winnerLineup && (
-            <div className="mt-4">
-              <p className="text-xs text-white/45">Latest draft vibe</p>
-              <p className="text-sm text-grape-300">{winnerLineup.draft_title}</p>
-              <ul className="mt-3 flex justify-center gap-2 overflow-x-auto">
-                {winnerLineup.picks.map((pick) => (
-                  <li key={pick.slot_index} className="w-16 shrink-0">
-                    <ItemImage
-                      name={pick.item_name}
-                      imageUrl={pick.image_url}
-                      categorySlug={state.round?.selected_category_slug}
-                      size="sm"
-                      className="mx-auto"
-                    />
-                    <p className="mt-1 line-clamp-2 text-[9px] text-white/60">{pick.item_name}</p>
-                    <p className="text-[9px] text-lime-300">
-                      {formatAcquisitionPrice(pick.price_paid, pick.is_auto_filled ? 'free_autofill' : 'purchased')}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </article>
       )}
 
-      <SessionLeaderboard rows={state.leaderboard} highlightId={top?.room_player_id} title="Final leaderboard" />
+      <SessionLeaderboard rows={rankedLeaderboard} highlightId={state.me_room_player_id} title="Final leaderboard" />
       <AchievementBadges achievements={myAchievements} title="Your session aura" />
 
       <section className="glass rounded-3xl p-4">

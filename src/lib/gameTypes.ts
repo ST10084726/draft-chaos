@@ -657,6 +657,7 @@ export interface AuctionPlayerStrip {
   is_leading?: boolean;
   auction_status?: string;
   pass_used_protection?: boolean;
+  has_bid_this_auction?: boolean;
 }
 
 export interface AuctionSquadPick {

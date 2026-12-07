@@ -9,6 +9,7 @@ export interface RecapPick {
   allocation_kind?: string | null;
   is_auto_filled?: boolean;
   image_url?: string | null;
+  category_item_id?: string | null;
 }
 
 export interface RecapSquad {
@@ -193,6 +194,7 @@ async function drawSquadCard(
         categorySlug,
         name: pick.item_name,
         imageUrl: pick.image_url,
+        itemId: pick.category_item_id,
       }) ?? pick.image_url ?? '';
       const img = images.get(resolved) ?? null;
       if (img) {
@@ -240,6 +242,7 @@ export async function renderDraftRecap(
           categorySlug: payload.category_slug,
           name: pick.item_name,
           imageUrl: pick.image_url,
+          itemId: pick.category_item_id,
         }) ?? pick.image_url;
       if (resolved) urls.add(resolved);
     }

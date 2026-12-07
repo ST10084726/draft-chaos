@@ -14,9 +14,11 @@ Secondary: `auction_bids.amount CHECK (amount >= 1)` would block a **$0 opening 
 
 ## Fix (run in Supabase SQL Editor)
 
-**File:** [`scripts/SETUP_AUCTION_ZERO_START_V2_8_1.sql`](../scripts/SETUP_AUCTION_ZERO_START_V2_8_1.sql)
+**File (latest idempotent reconcile):** [`scripts/SETUP_AUCTION_ZERO_START_V2_8_2.sql`](../scripts/SETUP_AUCTION_ZERO_START_V2_8_2.sql)
 
-After apply: `select gameplay_rules_version();` → **`v2.8.1`**
+After apply: `select gameplay_rules_version();` → **`v2.8.2`**
+
+Production manual constraint change is equivalent to step 1 of that script; V2.8.2 is safe to run again.
 
 ## Frontend (same deploy)
 

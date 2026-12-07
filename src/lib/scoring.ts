@@ -25,9 +25,6 @@ export interface PlacementResult extends VoteTallyInput {
 export function computePlacements(entries: VoteTallyInput[]): PlacementResult[] {
   const sorted = [...entries].sort((a, b) => {
     if (b.votes !== a.votes) return b.votes - a.votes;
-    const spendA = a.moneySpent ?? 0;
-    const spendB = b.moneySpent ?? 0;
-    if (spendA !== spendB) return spendA - spendB;
     return a.id.localeCompare(b.id);
   });
 

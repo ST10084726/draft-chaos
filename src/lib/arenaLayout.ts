@@ -1,14 +1,21 @@
-/** Responsive arena layout helpers (Arena 3.0). */
+/** Responsive arena layout helpers. */
 
-export type MobileArenaTab = 'auction' | 'squads' | 'history';
+export type MobileArenaTab = 'auction' | 'squads';
 
-/** Tailwind grid classes for squad cards when player count is 3–6 (desktop). */
-export function arenaSquadGridClass(playerCount: number): string {
-  if (playerCount <= 2) return '';
-  if (playerCount === 3) return 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3';
-  if (playerCount === 4) return 'grid gap-2 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4';
-  // 5–6: three columns on typical laptop (1366–1920)
-  return 'grid gap-2 grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3';
+export type DesktopArenaLayout = 'duel' | 'sidebar' | 'grid' | 'dense';
+
+export function desktopArenaLayout(playerCount: number): DesktopArenaLayout {
+  if (playerCount <= 2) return 'duel';
+  if (playerCount <= 4) return 'sidebar';
+  if (playerCount <= 6) return 'grid';
+  return 'dense';
 }
 
-export const ARENA_DESKTOP_MIN = 'lg'; // desktop arena from 1024px; tablets keep mobile shell
+/** Opponent rail / grid classes on desktop (right column). */
+export function opponentPanelGridClass(layout: DesktopArenaLayout): string {
+  if (layout === 'sidebar') return 'space-y-2';
+  if (layout === 'grid') return 'grid grid-cols-1 gap-2 xl:grid-cols-2';
+  return 'grid grid-cols-2 gap-2 lg:grid-cols-2 xl:grid-cols-3';
+}
+
+export const ARENA_DESKTOP_MIN = 'lg';
