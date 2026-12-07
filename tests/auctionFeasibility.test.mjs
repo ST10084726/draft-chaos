@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-function nextBidAmount(_startingPrice, currentBid) {
-  if (currentBid == null) return 0;
+function nextBidAmount(startingPrice, currentBid) {
+  if (currentBid == null) return Math.max(1, startingPrice || 1);
   return currentBid + 1;
 }
 
 function isValidAuctionStartPrice(price) {
-  return Number.isInteger(price) && price === 0;
+  return Number.isInteger(price) && price >= 1 && price <= 5;
 }
 
 function clampBidAmount({ amount, minNext, budget }) {
@@ -87,15 +87,15 @@ const catalog = [
   { id: 'f', name: 'Foxtrot', price: 8 },
 ];
 
-test('auction start price is always $0', () => {
-  assert.equal(isValidAuctionStartPrice(0), true);
-  assert.equal(isValidAuctionStartPrice(1), false);
+test('auction start price is $1–$5 (V3.10)', () => {
+  assert.equal(isValidAuctionStartPrice(1), true);
+  assert.equal(isValidAuctionStartPrice(0), false);
 });
 
-test('first bid from $0; then +$1', () => {
-  assert.equal(nextBidAmount(0, null), 0);
-  assert.equal(nextBidAmount(0, 0), 1);
-  assert.equal(nextBidAmount(0, 3), 4);
+test('first bid is $1; then +$1', () => {
+  assert.equal(nextBidAmount(1, null), 1);
+  assert.equal(nextBidAmount(1, 1), 2);
+  assert.equal(nextBidAmount(1, 3), 4);
 });
 
 test('clamp bid respects min and budget', () => {

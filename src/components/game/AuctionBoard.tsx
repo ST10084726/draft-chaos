@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Gavel, Loader2, MoreHorizontal, SkipForward, Users } from 'lucide-react';
+import { Gavel, Loader2, MoreHorizontal, SkipForward, Users, Volume2 } from 'lucide-react';
 import { ItemImage } from '@/components/ItemImage';
 import {
   ArenaSquadDetailModal,
@@ -7,10 +7,12 @@ import {
   type SquadView,
 } from '@/components/game/ArenaSquadPanel';
 import { ArenaCompactOpponentCard } from '@/components/game/ArenaCompactOpponentCard';
+import { ArenaOpponentBudgetChip } from '@/components/game/ArenaOpponentBudgetChip';
+import { PassShields } from '@/components/game/PassShields';
+import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
 import { BidAmountSelector } from '@/components/game/BidAmountSelector';
 import { CountdownRing } from '@/components/game/CountdownRing';
 import { desktopArenaLayout, opponentPanelGridClass, type MobileArenaTab } from '@/lib/arenaLayout';
-import { labelForPlayer } from '@/lib/auctionStatus';
 import { nextBidAmount } from '@/lib/auctionFeasibility';
 import { pruneExpired } from '@/lib/notificationManager';
 import { useAuctionState } from '@/hooks/useAuctionState';
@@ -52,7 +54,7 @@ function bidBlockedReason(meState: AuctionStatePayload['me'] | undefined): strin
   if (meState.is_spectator) return 'Squad Locked';
   if (meState.is_leading) return "You're winning — wait for others";
   if (meState.has_passed) return 'PASSED — Waiting for next pick';
-  if (meState.cannot_afford_next_bid) return 'Cannot afford next bid';
+  if (!meState.can_bid && meState.cannot_afford_next_bid) return 'Cannot afford next bid';
   if (!meState.can_bid) return 'Insufficient balance';
   return null;
 }
@@ -176,7 +178,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     const min =
       auction.min_next_bid ??
       auction.next_bid ??
-      nextBidAmount(auction.starting_price ?? 0, auction.current_bid);
+      nextBidAmount(auction.starting_price ?? 1, auction.current_bid);
     if (auction.id !== lastAuctionId.current) {
       lastAuctionId.current = auction.id;
       setBidAmount(min);
@@ -192,7 +194,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     meState?.budget_remaining,
   ]);
 
-  const livePrice = auction?.display_price ?? auction?.current_bid ?? 0;
+  const waitingFirstBid = auction?.current_bid == null;
+  const livePrice = waitingFirstBid
+    ? (auction?.starting_price ?? 1)
+    : (auction?.current_bid ?? auction?.display_price ?? 1);
   useEffect(() => {
     if (lastPrice.current !== null && livePrice !== lastPrice.current) {
       setPricePulse(true);
@@ -310,7 +315,8 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     auction.min_next_bid ??
     auction.next_bid ??
     nextBidAmount(auction.starting_price ?? 0, auction.current_bid);
-  const waitingFirst = auction.waiting_for_first_bid ?? auction.current_bid == null;
+  const waitingFirst = waitingFirstBid || (auction.waiting_for_first_bid ?? auction.current_bid == null);
+  const showLeader = auction.current_bid != null && auction.highest_bidder_id != null;
 
   const squadRole = (s: SquadView): 'you' | 'opponent' | 'player' => {
     if (s.is_self) return 'you';
@@ -335,25 +341,23 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             <p className="mt-1 text-xs text-[#A1A1AA]/80">Leading bids cannot be withdrawn.</p>
           )}
         </div>
-      ) : meState?.cannot_afford_next_bid ? (
-        <div className="rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-3 text-center">
-          <p className="font-display text-sm uppercase text-[#FB7185]">Cannot afford next bid</p>
-          <p className="mt-1 text-xs text-[#A1A1AA]">
-            Minimum ${minNext} · Budget ${meState.budget_remaining}
-          </p>
-        </div>
       ) : meState?.has_passed ? (
         <div className="rounded-xl border border-[#303238] px-4 py-3 text-center text-sm text-[#A1A1AA]">
           PASSED — Waiting for next pick
         </div>
       ) : (
         <div
-          className={`space-y-3 ${outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''}`}
+          className={`space-y-2 ${outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''}`}
         >
+          {meState?.cannot_afford_next_bid ? (
+            <p className="text-center text-xs text-[#FB7185]">
+              Cannot afford next bid (min ${minNext}) · Pass still available
+            </p>
+          ) : null}
           <BidAmountSelector
             minNext={minNext}
             budget={meState?.budget_remaining ?? 0}
-            startingPrice={auction.starting_price ?? 0}
+            startingPrice={auction.starting_price ?? 1}
             currentBid={auction.current_bid}
             amount={bidAmount}
             onChange={setBidAmount}
@@ -362,7 +366,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              className="btn-primary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
+              className="btn-primary min-h-[44px] !py-3 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={pending || !meState?.can_bid || bidAmount < minNext}
               onClick={() => void onBid()}
               aria-keyshortcuts="b"
@@ -372,7 +376,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             </button>
             <button
               type="button"
-              className="btn-secondary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
+              className="btn-secondary min-h-[44px] !py-3 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={pending || !meState?.can_pass}
               onClick={() => void onPass()}
               aria-keyshortcuts="p"
@@ -409,9 +413,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const center = (
     <section
       data-testid="arena-live-auction"
-      className="relative min-h-0 rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5"
+      className="relative min-h-0 rounded-2xl border border-[#303238] bg-[#17191E] p-3 sm:p-4 lg:p-5"
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="mb-3 hidden items-start justify-between gap-3 lg:flex">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B9F52C]">Live Pick</p>
           <p className="truncate text-sm text-[#A1A1AA]">
@@ -492,7 +496,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,13rem)_1fr] lg:items-center lg:gap-4">
         <div
           key={itemEnterKey}
-          className="relative mx-auto w-full max-h-[min(32dvh,14rem)] max-w-[min(72vw,13rem)] shrink-0 animate-slide-up motion-reduce:animate-none lg:max-h-none lg:max-w-[13rem]"
+          className="relative mx-auto w-full max-h-[min(26dvh,11rem)] max-w-[min(70vw,12rem)] shrink-0 animate-slide-up motion-reduce:animate-none lg:max-h-none lg:max-w-[13rem]"
         >
           {item ? (
             <ItemImage
@@ -503,7 +507,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               size="portrait"
               priority
               rounded="2xl"
-              className="mx-auto !h-full !max-h-[min(32dvh,14rem)] !w-auto lg:!max-h-none"
+              className="mx-auto !h-full !max-h-[min(26dvh,11rem)] !w-auto lg:!max-h-none"
             />
           ) : (
             <div className="aspect-[3/4] w-full rounded-2xl border border-dashed border-[#303238] text-[#A1A1AA]">
@@ -530,7 +534,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           </h2>
           <div className="flex flex-wrap items-end justify-center gap-5 lg:justify-start">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">Current bid</p>
+              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">
+                {waitingFirst ? 'Starting bid' : 'Current bid'}
+              </p>
               <p
                 className={`font-display text-4xl tabular-nums text-[#B9F52C] transition-transform duration-200 motion-reduce:transition-none lg:text-5xl ${
                   pricePulse ? 'scale-110' : 'scale-100'
@@ -538,40 +544,22 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               >
                 ${livePrice}
               </p>
-              {waitingFirst ? (
-                <p className="mt-1 text-xs text-[#A1A1AA]">Waiting for first bid (from $0)</p>
-              ) : null}
             </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">In the lead</p>
-              <p
-                className={`text-sm font-semibold text-[#F5F5F5] ${
-                  meState?.is_leading ? 'text-[#B9F52C] animate-pulse-glow motion-reduce:animate-none rounded-md px-1' : ''
-                }`}
-              >
-                {auction.highest_bidder_name
-                  ? `${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name}`
-                  : 'Waiting for first bid'}
-              </p>
-            </div>
+            {showLeader ? (
+              <div>
+                <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">In the lead</p>
+                <p
+                  className={`text-sm font-semibold text-[#F5F5F5] ${
+                    meState?.is_leading ? 'text-[#B9F52C] animate-pulse-glow motion-reduce:animate-none rounded-md px-1' : ''
+                  }`}
+                >
+                  {`${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name ?? ''}`.trim()}
+                </p>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
-
-      <ul
-        className="mt-2 space-y-1 rounded-xl border border-[#303238]/90 bg-[#17191E]/80 p-2 lg:hidden"
-        data-testid="arena-mobile-live-status"
-      >
-        {opponents.map((p) => (
-          <li key={p.room_player_id} className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="min-w-0 truncate font-medium text-[#F5F5F5]">
-              {p.avatar ? `${p.avatar} ` : ''}
-              {p.display_name}
-            </span>
-            <span className="shrink-0 text-[#A1A1AA]">{labelForPlayer(p, auction)}</span>
-          </li>
-        ))}
-      </ul>
 
       {renderBidPass('mt-3 lg:mt-4 hidden lg:block')}
     </section>
@@ -642,55 +630,114 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       <div className="lg:hidden" data-testid="arena-mobile">
         <header className="sticky top-0 z-30 -mx-2 mb-2 border-b border-[#303238]/80 bg-[#0C0D10]/95 px-3 py-2 backdrop-blur-sm sm:-mx-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B9F52C]">Arena</p>
-              <p className="truncate text-xs text-[#A1A1AA]">
-                {state.category?.emoji} {state.category?.name} · pick {auction.sequence_index}
-              </p>
+            <p className="font-display text-sm uppercase tracking-wide text-[#F5F5F5]">Draft Chaos</p>
+            <div className="relative flex items-center gap-1.5">
+              <button
+                type="button"
+                className="rounded-lg border border-[#303238] p-2 text-[#A1A1AA] hover:text-[#F5F5F5]"
+                aria-label="Enable sound"
+                onClick={() => unlockAudio()}
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border border-[#303238] p-2 text-[#A1A1AA] hover:text-[#F5F5F5]"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="Arena menu"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 top-11 z-40 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
+                  <button
+                    type="button"
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#FB7185] hover:bg-[#22242A]"
+                    disabled={leaving}
+                    onClick={() => void onLeave()}
+                  >
+                    Leave Arena
+                  </button>
+                </div>
+              )}
             </div>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-[11px] text-[#A1A1AA]">
+              {state.category?.emoji} {state.category?.name} · #{auction.sequence_index}
+            </p>
             <div className="flex shrink-0 items-center gap-2">
               {auction.status === 'open' ? (
                 <CountdownRing endsAt={auction.ends_at} clockOffsetMs={clockOffsetMs} durationSec={durationSec} />
               ) : null}
               <div className="text-right">
                 <p className="text-[9px] uppercase text-[#A1A1AA]">Budget</p>
-                <p className="font-display text-xl tabular-nums text-[#B9F52C]">${meSquad?.budget_remaining ?? '—'}</p>
-                <p className="text-[10px] tabular-nums text-[#A1A1AA]">
-                  {meSquad?.squad_locked ? 'Locked' : `${meSquad?.picks_count ?? 0}/5`}
+                <p className="font-display text-lg tabular-nums leading-none text-[#B9F52C]">
+                  ${meSquad?.budget_remaining ?? meState?.budget_remaining ?? '—'}
                 </p>
               </div>
             </div>
           </div>
           {meSquad && (
-            <div className="mt-2 grid grid-cols-5 gap-1" data-testid="arena-mobile-my-slots">
-              {Array.from({ length: SQUAD_SIZE }, (_, i) => meSquad.picks.find((p) => p.slot_index === i) ?? null).map(
-                (pick, i) => (
-                  <div
-                    key={i}
-                    className={`aspect-square overflow-hidden rounded-md border ${
-                      pick ? 'border-[#303238] bg-[#22242A]/70' : 'border-dashed border-[#303238]/70'
-                    }`}
-                  >
-                    {pick ? (
-                      <ItemImage
-                        itemId={pick.category_item_id}
-                        name={pick.item_name}
-                        imageUrl={pick.image_url}
-                        categorySlug={categorySlug}
-                        size="sm"
-                        rounded="md"
-                        className="!h-full !w-full"
-                      />
-                    ) : null}
-                  </div>
-                ),
-              )}
-            </div>
+            <>
+              <div className="mt-2 grid grid-cols-5 gap-1" data-testid="arena-mobile-my-slots">
+                {Array.from({ length: SQUAD_SIZE }, (_, i) => meSquad.picks.find((p) => p.slot_index === i) ?? null).map(
+                  (pick, i) => (
+                    <div
+                      key={i}
+                      className={`relative aspect-square overflow-hidden rounded-md border ${
+                        pick ? 'border-[#303238] bg-[#22242A]/70' : 'border-dashed border-[#303238]/70'
+                      }`}
+                    >
+                      {pick ? (
+                        <>
+                          <ItemImage
+                            itemId={pick.category_item_id}
+                            name={pick.item_name}
+                            imageUrl={pick.image_url}
+                            categorySlug={categorySlug}
+                            size="sm"
+                            rounded="md"
+                            className="!h-full !w-full"
+                          />
+                          <span className="absolute bottom-0 left-0 right-0 truncate bg-[#0C0D10]/85 px-0.5 text-center text-[7px] font-semibold tabular-nums text-[#B9F52C]">
+                            {formatAcquisitionPrice(pick.price_paid, pick.allocation_kind)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="flex h-full items-center justify-center text-[9px] text-[#A1A1AA]/50">
+                          {i + 1}
+                        </span>
+                      )}
+                    </div>
+                  ),
+                )}
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className="text-[10px] tabular-nums text-[#A1A1AA]">
+                  Squad {meSquad.squad_locked ? 'locked' : `${meSquad.picks_count}/5`}
+                </p>
+                <PassShields remaining={myPasses} compact />
+              </div>
+            </>
           )}
         </header>
 
         {mobileTab === 'auction' && (
-          <div className="space-y-3 pb-2" data-testid="arena-mobile-auction">
+          <div className="flex min-h-0 flex-col gap-2 pb-2" data-testid="arena-mobile-auction">
+            <div
+              className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              data-testid="arena-mobile-opponent-strip"
+            >
+              {opponents.map((p) => (
+                <ArenaOpponentBudgetChip
+                  key={p.room_player_id}
+                  player={p}
+                  auction={auction}
+                  onPress={() => setExpandedSquadId(p.room_player_id)}
+                />
+              ))}
+            </div>
             {center}
             {renderBidPass('')}
           </div>

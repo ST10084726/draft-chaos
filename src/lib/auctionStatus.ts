@@ -7,7 +7,6 @@ export type AuctionLiveStatus =
   | 'passed_protected'
   | 'passed_unprotected'
   | 'auto_passed'
-  | 'no_passes'
   | 'squad_full'
   | 'disconnected'
   | 'passed'
@@ -22,7 +21,6 @@ const LABELS: Record<string, string> = {
   passed: 'Passed',
   auto_passed: 'Cannot afford',
   cannot_afford: 'Cannot afford',
-  no_passes: 'No passes left',
   squad_full: 'Squad full',
   disconnected: 'Disconnected',
 };
@@ -75,8 +73,6 @@ export function auctionStatusTone(status: string | undefined | null): string {
     case 'auto_passed':
     case 'cannot_afford':
       return 'text-[#FB7185] border-[#FB7185]/35 bg-[#FB7185]/10';
-    case 'no_passes':
-      return 'text-[#FBBF24] border-[#FBBF24]/35 bg-[#FBBF24]/10';
     case 'squad_full':
       return 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/08';
     case 'disconnected':
