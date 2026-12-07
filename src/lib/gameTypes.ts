@@ -355,7 +355,10 @@ export function mapRoomError(code: string): { title: string; hint: string } {
         hint: 'Need at least 5 unique characters per player (30 for 6 players). Pick another category or fewer people.',
       };
     case 'INVALID_BID':
-      return { title: 'Bid amount rejected.', hint: 'First bid equals start price; then +$1 each time.' };
+      return {
+        title: 'Bid amount rejected.',
+        hint: 'Bid must be at least the minimum legal next bid and not above your budget.',
+      };
     case 'CANNOT_PASS_WHILE_LEADING':
       return { title: 'You are winning this item.', hint: 'Stay on the bid or wait out the clock.' };
     case 'ALREADY_PASSED':
@@ -379,7 +382,10 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'INVALID_GIVE_TARGET':
       return { title: 'That player cannot receive this.', hint: 'They may already have a full lineup.' };
     case 'ALREADY_LEADING':
-      return { title: "You're already winning.", hint: 'You cannot raise your own bid. Wait for someone else or the clock.' };
+      return {
+        title: "You're already winning.",
+        hint: 'You cannot raise your own bid. Wait for another player or the clock.',
+      };
     case 'GIVE_DISABLED':
       return { title: 'Give is disabled.', hint: 'Arena V2.2 uses Bid and Pass only.' };
     case 'DRAFT_NOT_READY':
@@ -594,7 +600,10 @@ export interface AuctionView {
   sequence_index: number;
   starting_price: number;
   current_bid: number | null;
+  display_price?: number;
   next_bid: number | null;
+  min_next_bid?: number | null;
+  waiting_for_first_bid?: boolean;
   opens_at?: string;
   ends_at: string;
   extended: boolean;
@@ -621,6 +630,8 @@ export interface AuctionPlayerStrip {
   is_opener?: boolean;
   has_passed?: boolean;
   is_leading?: boolean;
+  auction_status?: string;
+  pass_used_protection?: boolean;
 }
 
 export interface AuctionSquadPick {
@@ -666,6 +677,8 @@ export interface AuctionStatePayload {
     has_passed: boolean;
     is_leading: boolean;
     is_opener?: boolean;
+    auction_status?: string;
+    cannot_afford_next_bid?: boolean;
     can_bid: boolean;
     can_pass: boolean;
     can_give?: boolean;

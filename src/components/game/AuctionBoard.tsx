@@ -6,8 +6,11 @@ import {
   ArenaSquadPanel,
   type SquadView,
 } from '@/components/game/ArenaSquadPanel';
+import { ArenaOpponentCard } from '@/components/game/ArenaOpponentCard';
+import { BidAmountSelector } from '@/components/game/BidAmountSelector';
 import { CountdownRing } from '@/components/game/CountdownRing';
-import { arenaSquadGridClass, type MobileArenaTab } from '@/lib/arenaLayout';
+import { type MobileArenaTab } from '@/lib/arenaLayout';
+import { nextBidAmount } from '@/lib/auctionFeasibility';
 import { pruneExpired } from '@/lib/notificationManager';
 import { useAuctionState } from '@/hooks/useAuctionState';
 import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
@@ -15,9 +18,7 @@ import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
 import { ARENA_REACTIONS } from '@/lib/reactions';
-import { reactionCaption, reactionEmoji } from '@/lib/reactionCaptions';
-import { commentaryFor } from '@/lib/chaosCommentary';
-import { loadCommentaryMode, saveCommentaryMode, type CommentaryMode } from '@/lib/commentaryPrefs';
+import { reactionEmoji } from '@/lib/reactionCaptions';
 import { useGameNotifications } from '@/hooks/useGameNotifications';
 import { useRoomReactions } from '@/hooks/useRoomReactions';
 import { playSfx, unlockAudio } from '@/lib/sfx';
@@ -53,6 +54,7 @@ function bidBlockedReason(meState: AuctionStatePayload['me'] | undefined): strin
   if (meState.is_spectator) return 'Squad Locked';
   if (meState.is_leading) return "You're winning — wait for others";
   if (meState.has_passed) return 'PASSED — Waiting for next pick';
+  if (meState.cannot_afford_next_bid) return 'Cannot afford next bid';
   if (!meState.can_bid) return 'Insufficient balance';
   return null;
 }
@@ -72,16 +74,16 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const [outbidPulse, setOutbidPulse] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileArenaTab>('auction');
   const [expandedSquadId, setExpandedSquadId] = useState<string | null>(null);
-  const [commentaryMode, setCommentaryMode] = useState<CommentaryMode>(() => loadCommentaryMode());
+  const [bidAmount, setBidAmount] = useState(1);
+  const [expandedOpponentId, setExpandedOpponentId] = useState<string | null>(null);
   const lastPrice = useRef<number | null>(null);
   const lastLeaderId = useRef<string | null>(null);
   const lastReactionId = useRef<string | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
   const lastResolution = useRef<string | null>(null);
   const lastItemId = useRef<string | null>(null);
-  const bidderHistory = useRef<string[]>([]);
+  const lastAuctionId = useRef<string | null>(null);
   const actionLock = useRef(false);
-  const warActive = useRef(false);
 
   const auction = state?.auction;
   const { push: pushNote, list: notificationList } = useGameNotifications({
@@ -90,15 +92,13 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     auctionId: auction?.id ?? null,
   });
 
-  const { rageCaption, statusFlash } = useMemo(() => {
+  const statusFlash = useMemo(() => {
     const active = pruneExpired(notificationList);
-    const rage = active
-      .filter((n) => n.type === 'ragebait')
-      .sort((a, b) => b.createdAt - a.createdAt)[0];
-    const flash = active
-      .filter((n) => n.type !== 'ragebait' && n.type !== 'reaction')
-      .sort((a, b) => b.priority - a.priority || b.createdAt - a.createdAt)[0];
-    return { rageCaption: rage ?? null, statusFlash: flash ?? null };
+    return (
+      active
+        .filter((n) => n.type !== 'ragebait' && n.type !== 'reaction' && n.type !== 'bidding_war')
+        .sort((a, b) => b.priority - a.priority || b.createdAt - a.createdAt)[0] ?? null
+    );
   }, [notificationList]);
   const meState = state?.me;
   const friendly = error ? mapRoomError(error) : null;
@@ -130,12 +130,13 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
 
   const meSquad = useMemo(() => squads.find((s) => s.is_self), [squads]);
   const others = useMemo(() => squads.filter((s) => !s.is_self), [squads]);
-  const twoPlayer = squads.length === 2;
+  const playerStrips = useMemo(() => state?.players ?? [], [state?.players]);
+  const opponents = useMemo(() => playerStrips.filter((p) => !p.is_self), [playerStrips]);
 
   const historyEvents = useMemo(
     () =>
       pruneExpired(notificationList)
-        .filter((n) => n.type !== 'ragebait')
+        .filter((n) => n.type !== 'ragebait' && n.type !== 'bidding_war')
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, 24),
     [notificationList],
@@ -147,17 +148,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     const emoji = reactionEmoji(liveReaction.reactionKey);
     const line = `${liveReaction.displayName} reacted ${emoji}`;
     pushNote('reaction', line, `react:${liveReaction.id}`);
-    const cap = reactionCaption(liveReaction.reactionKey, commentaryMode);
-    if (cap) pushNote('ragebait', cap, `react-cap:${liveReaction.id}`);
-  }, [liveReaction, pushNote, commentaryMode]);
+  }, [liveReaction, pushNote]);
 
   const totalSlots = Math.max(1, squads.length) * SQUAD_SIZE;
   const filledSlots = squads.reduce((n, s) => n + s.picks_count, 0);
-
-  const setMode = (mode: CommentaryMode) => {
-    setCommentaryMode(mode);
-    saveCommentaryMode(mode);
-  };
 
   useEffect(() => {
     if (room.status === 'reveal' || round.status === 'reveal') void onRoomRefresh();
@@ -173,15 +167,8 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     const eventKey = `outcome:${at}`;
     if (kind === 'purchased') {
       pushNote('item_sold', msg, eventKey);
-      const price = outcome?.price ?? 0;
-      const trigger =
-        price <= 2 ? 'cheap_buy' : price >= 12 ? 'overspend' : 'win_bid';
-      const cap = commentaryFor(commentaryMode, trigger, { price });
-      if (cap) pushNote('ragebait', cap, `cap:${eventKey}`);
     } else if (kind === 'forced') {
       pushNote('free_pick', msg, eventKey);
-      const cap = commentaryFor(commentaryMode, 'free_pick', { isFree: true, price: 0 });
-      if (cap) pushNote('ragebait', cap, `cap:${eventKey}`);
     } else {
       pushNote('generic', msg, eventKey);
     }
@@ -195,14 +182,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         window.setTimeout(() => setHighlightPickId(null), 350);
       }
       if (winner?.squad_locked || (winner?.picks_count ?? 0) >= 5) {
-        pushNote('squad_complete', 'SQUAD LOCKED', `squad:${winner?.room_player_id}:${at}`);
-        const cap = commentaryFor(commentaryMode, 'squad_locked');
-        if (cap) pushNote('ragebait', cap, `cap-squad:${at}`);
+        pushNote('squad_complete', 'Squad locked', `squad:${winner?.room_player_id}:${at}`);
       }
     }
-    bidderHistory.current = [];
-    warActive.current = false;
-  }, [state?.last_outcome, squads, pushNote, commentaryMode]);
+  }, [state?.last_outcome, squads, pushNote]);
 
   useEffect(() => {
     const res = state?.last_resolution ?? null;
@@ -210,11 +193,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     lastResolution.current = res;
     if (res === 'skipped') {
       const key = `skipped:${auction?.id ?? round.id}:${res}`;
-      pushNote('item_skipped', 'ITEM SKIPPED', key);
-      const cap = commentaryFor(commentaryMode, 'skipped');
-      if (cap) pushNote('ragebait', cap, `cap:${key}`);
+      pushNote('item_skipped', 'Item skipped', key);
     }
-  }, [state?.last_resolution, auction?.id, round.id, pushNote, commentaryMode]);
+  }, [state?.last_resolution, auction?.id, round.id, pushNote]);
 
   useEffect(() => {
     const id = auction?.item?.id ?? null;
@@ -222,26 +203,33 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       lastItemId.current = id;
       setItemEnterKey((k) => k + 1);
       setSoldFlash(false);
-      bidderHistory.current = [];
-      warActive.current = false;
       lastLeaderId.current = null;
+      setExpandedOpponentId(null);
     }
   }, [auction?.item?.id]);
 
-  // Low-budget commentary once when cash first drops into the danger zone
-  const prevBudget = useRef<number | null>(null);
   useEffect(() => {
-    const budget = meState?.budget_remaining;
-    if (budget == null) return;
-    const prev = prevBudget.current;
-    prevBudget.current = budget;
-    if (prev == null || budget > 5 || prev <= 5) return;
-    const key = `lowbud:${round.id}:${meSquad?.room_player_id ?? 'me'}`;
-    const cap = commentaryFor(commentaryMode, 'low_budget');
-    if (cap) pushNote('ragebait', cap, key);
-  }, [meState?.budget_remaining, meSquad?.room_player_id, round.id, pushNote, commentaryMode]);
+    if (!auction?.id) return;
+    const min =
+      auction.min_next_bid ??
+      auction.next_bid ??
+      nextBidAmount(auction.starting_price ?? 0, auction.current_bid);
+    if (auction.id !== lastAuctionId.current) {
+      lastAuctionId.current = auction.id;
+      setBidAmount(min);
+      return;
+    }
+    setBidAmount((prev) => (prev < min ? min : Math.min(prev, meState?.budget_remaining ?? prev)));
+  }, [
+    auction?.id,
+    auction?.min_next_bid,
+    auction?.next_bid,
+    auction?.starting_price,
+    auction?.current_bid,
+    meState?.budget_remaining,
+  ]);
 
-  const livePrice = auction?.current_bid ?? auction?.starting_price ?? 0;
+  const livePrice = auction?.display_price ?? auction?.current_bid ?? 0;
   useEffect(() => {
     if (lastPrice.current !== null && livePrice !== lastPrice.current) {
       setPricePulse(true);
@@ -252,24 +240,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     lastPrice.current = livePrice;
   }, [livePrice]);
 
-  // Bidding war: distinct players repeatedly outbidding each other on same item
-  useEffect(() => {
-    const bidder = auction?.highest_bidder_id;
-    if (!bidder || !auction?.item?.id) return;
-    const hist = bidderHistory.current;
-    if (hist[hist.length - 1] === bidder) return;
-    hist.push(bidder);
-    if (hist.length > 6) hist.shift();
-    const unique = new Set(hist);
-    if (unique.size >= 2 && hist.length >= 3 && !warActive.current) {
-      warActive.current = true;
-      const key = `war:${auction.item.id}:${hist.join('>')}`;
-      pushNote('bidding_war', 'BIDDING WAR', key);
-      const cap = commentaryFor(commentaryMode, 'bidding_war');
-      if (cap) pushNote('ragebait', cap, `cap:${key}`);
-    }
-  }, [auction?.highest_bidder_id, auction?.item?.id, pushNote, commentaryMode]);
-
   useEffect(() => {
     const leader = auction?.highest_bidder_id ?? null;
     const itemId = auction?.item?.id;
@@ -278,21 +248,19 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     lastLeaderId.current = leader;
     if (prev && prev === me.id && leader !== me.id) {
       const key = `outbid:${itemId}:${leader}:${Date.now()}`;
-      pushNote('bid_accepted', 'OUTBID', key);
-      const cap = commentaryFor(commentaryMode, 'lose_bid');
-      if (cap) pushNote('ragebait', cap, `cap:${key}`);
+      pushNote('bid_accepted', 'Outbid — another bid was accepted first', key);
       setOutbidPulse(true);
       const t = window.setTimeout(() => setOutbidPulse(false), 650);
       return () => clearTimeout(t);
     }
-  }, [auction?.highest_bidder_id, auction?.item?.id, me.id, pushNote, commentaryMode]);
+  }, [auction?.highest_bidder_id, auction?.item?.id, me.id, pushNote]);
 
   const onBid = async () => {
     if (pending || actionLock.current || !meState?.can_bid) return;
     actionLock.current = true;
     unlockAudio();
     try {
-      await bid();
+      await bid(bidAmount);
       playSfx('buy');
     } catch {
       /* mapped */
@@ -372,14 +340,18 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     ? Number(room.settings?.auction_seconds)
     : AUCTION_DURATION_SECONDS;
   const myPasses = meState?.protected_passes ?? meSquad?.protected_passes ?? PROTECTED_PASSES_START;
-  const passLabel = `PASS (${myPasses}/${PROTECTED_PASSES_START})`;
-  const squadGrid = arenaSquadGridClass(squads.length);
-  const multiPlayer = squads.length >= 3;
+  const passLabel =
+    myPasses > 0 ? `Pass (${myPasses} shield${myPasses === 1 ? '' : 's'})` : 'Pass (no protection)';
   const expandedSquad = squads.find((s) => s.room_player_id === expandedSquadId) ?? null;
+  const minNext =
+    auction.min_next_bid ??
+    auction.next_bid ??
+    nextBidAmount(auction.starting_price ?? 0, auction.current_bid);
+  const waitingFirst = auction.waiting_for_first_bid ?? auction.current_bid == null;
 
   const squadRole = (s: SquadView): 'you' | 'opponent' | 'player' => {
     if (s.is_self) return 'you';
-    if (twoPlayer && others[0]?.room_player_id === s.room_player_id) return 'opponent';
+    if (squads.length === 2 && others[0]?.room_player_id === s.room_player_id) return 'opponent';
     return 'player';
   };
 
@@ -400,34 +372,52 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             <p className="mt-1 text-xs text-[#A1A1AA]/80">Leading bids cannot be withdrawn.</p>
           )}
         </div>
+      ) : meState?.cannot_afford_next_bid ? (
+        <div className="rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-3 text-center">
+          <p className="font-display text-sm uppercase text-[#FB7185]">Cannot afford next bid</p>
+          <p className="mt-1 text-xs text-[#A1A1AA]">
+            Minimum ${minNext} · Budget ${meState.budget_remaining}
+          </p>
+        </div>
       ) : meState?.has_passed ? (
         <div className="rounded-xl border border-[#303238] px-4 py-3 text-center text-sm text-[#A1A1AA]">
           PASSED — Waiting for next pick
         </div>
       ) : (
         <div
-          className={`grid grid-cols-2 gap-2 ${outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''}`}
+          className={`space-y-3 ${outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''}`}
         >
-          <button
-            type="button"
-            className="btn-primary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
+          <BidAmountSelector
+            minNext={minNext}
+            budget={meState?.budget_remaining ?? 0}
+            startingPrice={auction.starting_price ?? 0}
+            currentBid={auction.current_bid}
+            amount={bidAmount}
+            onChange={setBidAmount}
             disabled={pending || !meState?.can_bid}
-            onClick={() => void onBid()}
-            aria-keyshortcuts="b"
-          >
-            <Gavel className="h-4 w-4" />
-            Bid ${auction.next_bid ?? auction.starting_price}
-          </button>
-          <button
-            type="button"
-            className="btn-secondary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
-            disabled={pending || !meState?.can_pass}
-            onClick={() => void onPass()}
-            aria-keyshortcuts="p"
-          >
-            <SkipForward className="h-4 w-4" />
-            {passLabel}
-          </button>
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="btn-primary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={pending || !meState?.can_bid || bidAmount < minNext}
+              onClick={() => void onBid()}
+              aria-keyshortcuts="b"
+            >
+              <Gavel className="h-4 w-4" />
+              {pending ? 'Submitting…' : 'Bid'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary min-h-[44px] !py-4 disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={pending || !meState?.can_pass}
+              onClick={() => void onPass()}
+              aria-keyshortcuts="p"
+            >
+              <SkipForward className="h-4 w-4" />
+              {passLabel}
+            </button>
+          </div>
         </div>
       )}
       {!meState?.is_leading &&
@@ -439,8 +429,16 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             No protection remaining. You may receive this item for free.
           </p>
         )}
-      {blocked && !meState?.is_leading && !meState?.is_spectator && !meSquad?.squad_locked && !meState?.has_passed && (
-        <p className="mt-2 text-center text-xs text-[#A1A1AA]">{blocked}</p>
+      {blocked &&
+        !meState?.is_leading &&
+        !meState?.is_spectator &&
+        !meSquad?.squad_locked &&
+        !meState?.has_passed &&
+        !meState?.cannot_afford_next_bid && (
+          <p className="mt-2 text-center text-xs text-[#A1A1AA]">{blocked}</p>
+        )}
+      {pending && (
+        <p className="mt-2 text-center text-[10px] uppercase tracking-wide text-[#A1A1AA]">Submitting bid…</p>
       )}
     </div>
   );
@@ -448,9 +446,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const center = (
     <section
       data-testid="arena-live-auction"
-      className={`relative rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5 ${
-        multiPlayer ? 'mx-auto w-full max-w-4xl' : ''
-      }`}
+      className="relative min-h-0 rounded-2xl border border-[#303238] bg-[#17191E] p-4 sm:p-5"
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -479,26 +475,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             <MoreHorizontal className="h-4 w-4" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-12 z-20 min-w-[12rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
-              <p className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-[#A1A1AA]">
-                Commentary
-              </p>
-              {(['off', 'classic', 'ragebait'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`w-full rounded-lg px-3 py-2 text-left text-sm capitalize hover:bg-[#22242A] ${
-                    commentaryMode === mode ? 'text-[#B9F52C]' : 'text-[#F5F5F5]'
-                  }`}
-                  onClick={() => {
-                    setMode(mode);
-                    setMenuOpen(false);
-                  }}
-                >
-                  {mode}
-                </button>
-              ))}
-              <div className="my-1 border-t border-[#303238]" />
+            <div className="absolute right-0 top-12 z-20 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
               <button
                 type="button"
                 className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#FB7185] hover:bg-[#22242A]"
@@ -538,20 +515,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           </p>
         </div>
       ) : null}
-
-      <div
-        className="mb-3 flex min-h-[2.25rem] items-center justify-center rounded-xl border border-[#303238]/60 bg-[#0C0D10]/50 px-3 py-1.5 text-center"
-        aria-live="polite"
-        data-testid="arena-ragebait-lane"
-      >
-        <p
-          className={`text-xs italic tracking-wide transition-opacity duration-200 motion-reduce:transition-none ${
-            rageCaption ? 'text-[#A1A1AA]' : 'text-transparent'
-          }`}
-        >
-          {rageCaption?.message ?? '\u00a0'}
-        </p>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,11rem)_1fr] sm:items-center lg:grid-cols-[minmax(0,13rem)_1fr]">
         <div
@@ -594,7 +557,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           </h2>
           <div className="flex flex-wrap items-end justify-center gap-5 sm:justify-start">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">Current price</p>
+              <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">Current bid</p>
               <p
                 className={`font-display text-5xl tabular-nums text-[#B9F52C] transition-transform duration-200 motion-reduce:transition-none ${
                   pricePulse ? 'scale-110' : 'scale-100'
@@ -602,6 +565,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               >
                 ${livePrice}
               </p>
+              {waitingFirst ? (
+                <p className="mt-1 text-xs text-[#A1A1AA]">Waiting for first bid (min $1)</p>
+              ) : null}
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">In the Lead</p>
@@ -677,23 +643,52 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       data-player-count={squads.length}
       className="arena-scrollbar mx-auto w-full max-w-[90rem] bg-[#0C0D10] px-2 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-3 lg:pb-3"
     >
-      {/* Desktop arena (≥1024px) */}
+      {/* Desktop arena (≥1024px) — You | Auction | Opponents */}
       <div className="hidden lg:block" data-testid="arena-desktop">
         <div className="mb-2">{reactionBar}</div>
-        {twoPlayer ? (
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.28fr)_minmax(0,0.44fr)_minmax(0,0.28fr)]">
+        <div
+          className="grid gap-3 lg:grid-cols-[minmax(0,0.26fr)_minmax(0,0.44fr)_minmax(0,0.3fr)] xl:grid-cols-[minmax(0,0.24fr)_minmax(0,0.46fr)_minmax(0,0.3fr)]"
+          data-testid="arena-three-column"
+        >
+          <div className="min-h-0 lg:sticky lg:top-2 lg:self-start">
             {meSquad && renderSquad(meSquad, 'vertical')}
-            {center}
-            {others[0] && renderSquad(others[0], 'vertical')}
           </div>
-        ) : (
-          <div className="flex flex-col gap-3" data-testid="arena-multi-layout">
-            {center}
-            <div className={squadGrid} data-testid="arena-squad-grid">
-              {squads.map((s) => renderSquad(s, 'compact'))}
-            </div>
-          </div>
-        )}
+          {center}
+          <aside
+            className="arena-scrollbar max-h-[calc(100vh-5rem)] min-h-0 space-y-2 overflow-y-auto pr-0.5"
+            data-testid="arena-opponents-rail"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">
+              Players ({opponents.length})
+            </p>
+            {opponents.map((p) => {
+              const squad = others.find((s) => s.room_player_id === p.room_player_id);
+              const open = expandedOpponentId === p.room_player_id;
+              return (
+                <ArenaOpponentCard
+                  key={p.room_player_id}
+                  player={p}
+                  expanded={open}
+                  onToggle={() =>
+                    setExpandedOpponentId((id) => (id === p.room_player_id ? null : p.room_player_id))
+                  }
+                  squadSummary={
+                    squad ? (
+                      <ArenaSquadPanel
+                        squad={squad}
+                        role="player"
+                        layout="compact"
+                        highlightPickId={highlightPickId}
+                        categorySlug={categorySlug}
+                        connected={connectedByPlayerId.get(squad.room_player_id)}
+                      />
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </aside>
+        </div>
       </div>
 
       {/* Mobile / tablet shell (<1024px) */}
@@ -719,6 +714,32 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               </div>
             </div>
           </div>
+          {meSquad && (
+            <div className="mt-2 grid grid-cols-5 gap-1" data-testid="arena-mobile-my-slots">
+              {Array.from({ length: SQUAD_SIZE }, (_, i) => meSquad.picks.find((p) => p.slot_index === i) ?? null).map(
+                (pick, i) => (
+                  <div
+                    key={i}
+                    className={`aspect-square overflow-hidden rounded-md border ${
+                      pick ? 'border-[#303238] bg-[#22242A]/70' : 'border-dashed border-[#303238]/70'
+                    }`}
+                  >
+                    {pick ? (
+                      <ItemImage
+                        itemId={pick.category_item_id}
+                        name={pick.item_name}
+                        imageUrl={pick.image_url}
+                        categorySlug={categorySlug}
+                        size="sm"
+                        rounded="md"
+                        className="!h-full !w-full"
+                      />
+                    ) : null}
+                  </div>
+                ),
+              )}
+            </div>
+          )}
         </header>
 
         {mobileTab === 'auction' && (
@@ -729,8 +750,24 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         )}
 
         {mobileTab === 'squads' && (
-          <div className="grid gap-2 sm:grid-cols-2" data-testid="arena-mobile-squads">
-            {squads.map((s) => renderSquad(s, 'compact'))}
+          <div className="space-y-3" data-testid="arena-mobile-squads">
+            <div className="space-y-2" data-testid="arena-mobile-opponents">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">Live status</p>
+              {opponents.map((p) => (
+                <ArenaOpponentCard
+                  key={p.room_player_id}
+                  player={p}
+                  expanded={expandedOpponentId === p.room_player_id}
+                  onToggle={() =>
+                    setExpandedOpponentId((id) => (id === p.room_player_id ? null : p.room_player_id))
+                  }
+                  squadSummary={null}
+                />
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {squads.map((s) => renderSquad(s, 'compact'))}
+            </div>
           </div>
         )}
 

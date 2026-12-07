@@ -70,6 +70,6 @@ test('image audit commands exist in package.json', () => {
 test('AuctionBoard uses notification manager not sticky toast', () => {
   const src = readFileSync('src/components/game/AuctionBoard.tsx', 'utf8');
   assert.match(src, /useGameNotifications/);
-  assert.match(src, /ITEM SKIPPED/);
+  assert.match(src, /item_skipped|Item skipped/i);
   assert.doesNotMatch(src, /setToast\('ITEM SKIPPED'\)/);
 });

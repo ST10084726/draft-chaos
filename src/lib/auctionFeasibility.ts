@@ -8,13 +8,25 @@ export interface AuctionCatalogItem {
   price: number;
 }
 
-export function nextBidAmount(startingPrice: number, currentBid: number | null): number {
-  if (currentBid == null) return startingPrice;
+/** Minimum legal bid: $1 on fresh item, else current + $1 (starting_price is always $0). */
+export function nextBidAmount(_startingPrice: number, currentBid: number | null): number {
+  if (currentBid == null) return 1;
   return currentBid + 1;
 }
 
-export function isValidStartPrice(price: number): boolean {
-  return Number.isInteger(price) && price >= 1 && price <= 5;
+export function isValidAuctionStartPrice(price: number): boolean {
+  return Number.isInteger(price) && price === 0;
+}
+
+export function clampBidAmount(options: {
+  amount: number;
+  minNext: number;
+  budget: number;
+}): number {
+  const { minNext, budget } = options;
+  const floor = Math.max(minNext, 1);
+  const capped = Math.min(Math.floor(options.amount), budget);
+  return Math.max(floor, capped);
 }
 
 /**

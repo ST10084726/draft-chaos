@@ -309,7 +309,7 @@ report.checks.arena_v22 = {
 const versionProbe = report.checks.rpc.arena_rules_version;
 const versionRaw = String(versionProbe?.raw ?? versionProbe?.msg ?? '');
 const versionData = String(versionProbe?.data ?? '');
-const versionOk = (s) => /v2\.(4|6|7|9)|v3\.0/i.test(String(s ?? ''));
+const versionOk = (s) => /v2\.(4|6|7|8|9)|v3\.0/i.test(String(s ?? ''));
 const v24 =
   Boolean(versionProbe?.exists) &&
   (versionOk(versionRaw) || versionOk(versionData));
@@ -457,7 +457,7 @@ if (!v26) {
 }
 if (!v27) {
   report.next_steps.push(
-    'Apply Pass System V2.7 SQL: scripts/SETUP_PASS_SYSTEM_V2_7.sql (or supabase/migrations/20261203160000_pass_system_v27.sql). Protected skips replace force-allocate-on-all-pass.',
+    'Apply Gameplay UX V2.8 SQL: scripts/SETUP_GAMEPLAY_UX_V2_8.sql (after V2.7). Zero-dollar starts, bid stepper RPCs, live auction_status.',
   );
 }
 if (!v30) {

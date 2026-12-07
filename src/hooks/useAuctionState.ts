@@ -17,6 +17,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [pending, setPending] = useState(false);
   const channelRef = useRef<ReturnType<ReturnType<typeof getSupabase>['channel']> | null>(null);
   const pendingRef = useRef(false);
+  const bidAuctionIdRef = useRef<string | null>(null);
   const finalizeLock = useRef(false);
   const stateRef = useRef<AuctionStatePayload | null>(null);
 
@@ -70,28 +71,28 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
             'postgres_changes',
             { event: '*', schema: 'public', table: 'auctions', filter: `round_id=eq.${roundId}` },
             () => {
-              if (!pendingRef.current) void refresh();
+              void refresh();
             },
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'auction_bids' },
             () => {
-              if (!pendingRef.current) void refresh();
+              void refresh();
             },
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'auction_passes' },
             () => {
-              if (!pendingRef.current) void refresh();
+              void refresh();
             },
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'draft_picks', filter: `round_id=eq.${roundId}` },
             () => {
-              if (!pendingRef.current) void refresh();
+              void refresh();
             },
           )
           .on(
@@ -105,7 +106,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
         channelRef.current = channel;
         // Reconcile clock + state periodically (does not reset deadline — only re-reads ends_at)
         pollTimer = window.setInterval(() => {
-          if (!pendingRef.current) void refresh().catch(() => undefined);
+          void refresh().catch(() => undefined);
         }, 2500);
       } catch {
         /* error already set */
@@ -151,25 +152,32 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     return () => window.clearTimeout(id);
   }, [roundId, enabled, auctionId, auctionStatus, auctionEndsAt, clockOffsetMs, refresh, applyState]);
 
-  const bid = useCallback(async () => {
-    const auction = stateRef.current?.auction;
-    if (!auction || auction.status !== 'open' || auction.next_bid == null || pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      const next = await placeAuctionBid(auction.id, auction.next_bid);
-      return applyState(next);
-    } catch (err) {
-      const code = err instanceof Error ? err.message : 'UNKNOWN';
-      setError(code);
-      await refresh().catch(() => undefined);
-      throw err;
-    } finally {
-      pendingRef.current = false;
-      setPending(false);
-    }
-  }, [applyState, refresh]);
+  const bid = useCallback(
+    async (amount: number) => {
+      const auction = stateRef.current?.auction;
+      if (!auction || auction.status !== 'open' || pendingRef.current) return;
+      const min = auction.min_next_bid ?? auction.next_bid;
+      if (min == null || !Number.isInteger(amount) || amount < min) return;
+      pendingRef.current = true;
+      bidAuctionIdRef.current = auction.id;
+      setPending(true);
+      setError(null);
+      try {
+        const next = await placeAuctionBid(auction.id, amount);
+        return applyState(next);
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'UNKNOWN';
+        setError(code);
+        await refresh().catch(() => undefined);
+        throw err;
+      } finally {
+        pendingRef.current = false;
+        bidAuctionIdRef.current = null;
+        setPending(false);
+      }
+    },
+    [applyState, refresh],
+  );
 
   const pass = useCallback(async () => {
     const auction = stateRef.current?.auction;
