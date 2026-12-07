@@ -11,7 +11,6 @@ export type NotificationType =
   | 'protected_pass'
   | 'bidding_war'
   | 'ragebait'
-  | 'reaction'
   | 'squad_complete'
   | 'generic';
 
@@ -37,7 +36,6 @@ export const NOTIFICATION_TTL: Record<NotificationType, number> = {
   protected_pass: 1500,
   bidding_war: 2000,
   ragebait: 2500,
-  reaction: 1500,
   squad_complete: 2500,
   generic: 2000,
 };
@@ -51,7 +49,6 @@ const PRIORITY: Record<NotificationType, number> = {
   bid_accepted: 60,
   bidding_war: 50,
   ragebait: 40,
-  reaction: 30,
   generic: 20,
 };
 

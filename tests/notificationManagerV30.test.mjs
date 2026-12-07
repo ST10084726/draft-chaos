@@ -10,7 +10,6 @@ const TTL = {
   protected_pass: 1500,
   bidding_war: 2000,
   ragebait: 2500,
-  reaction: 1500,
   squad_complete: 2500,
   generic: 2000,
 };

@@ -59,7 +59,6 @@ export function HowToPlayPage() {
         <ul className="mt-3 space-y-2 text-sm text-white/65">
           <li>💸 $1 filler picks exist for a reason. Save the big notes for your anchor signing.</li>
           <li>🧠 The lobby doesn&apos;t see your picks until the reveal. Cook in silence.</li>
-          <li>🔥 Reactions are free. Aura is earned.</li>
           <li>🤝 If your draft gets voted worst, own it. The meme awards are worth more than points.</li>
         </ul>
       </div>

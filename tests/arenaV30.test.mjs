@@ -24,6 +24,11 @@ describe('Gameplay UX layout contracts', () => {
     assert.doesNotMatch(board, /history.*History/);
     assert.match(board, /ArenaCompactOpponentCard/);
   });
+
+  it('arena has no emoji reaction strip', () => {
+    assert.doesNotMatch(board, /arena-reactions/);
+    assert.doesNotMatch(board, /useRoomReactions/);
+  });
 });
 
 describe('auction status labels', () => {

@@ -18,10 +18,7 @@ import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
 import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
-import { ARENA_REACTIONS } from '@/lib/reactions';
-import { reactionEmoji } from '@/lib/reactionCaptions';
 import { useGameNotifications } from '@/hooks/useGameNotifications';
-import { useRoomReactions } from '@/hooks/useRoomReactions';
 import { playSfx, unlockAudio } from '@/lib/sfx';
 import { leaveRoom } from '@/lib/roomsApi';
 import { useNavigate } from 'react-router-dom';
@@ -78,7 +75,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const [bidAmount, setBidAmount] = useState(1);
   const lastPrice = useRef<number | null>(null);
   const lastLeaderId = useRef<string | null>(null);
-  const lastReactionId = useRef<string | null>(null);
   const lastOutcomeAt = useRef<string | null>(null);
   const lastResolution = useRef<string | null>(null);
   const lastItemId = useRef<string | null>(null);
@@ -96,7 +92,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     const active = pruneExpired(notificationList);
     return (
       active
-        .filter((n) => n.type !== 'ragebait' && n.type !== 'reaction' && n.type !== 'bidding_war')
+        .filter((n) => n.type !== 'ragebait' && n.type !== 'bidding_war')
         .sort((a, b) => b.priority - a.priority || b.createdAt - a.createdAt)[0] ?? null
     );
   }, [notificationList]);
@@ -104,30 +100,12 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const friendly = error ? mapRoomError(error) : null;
   const categorySlug = round.selected_category_slug ?? null;
   const squads = useMemo(() => state?.squads ?? [], [state?.squads]);
-  const nameByPlayerId = useMemo(() => {
-    const map = new Map<string, { display_name: string; avatar?: string | null }>();
-    for (const p of players) {
-      map.set(p.id, { display_name: p.display_name, avatar: p.avatar });
-    }
-    return map;
-  }, [players]);
   const connectedByPlayerId = useMemo(() => {
     const map = new Map<string, boolean>();
     for (const p of players) map.set(p.id, p.is_connected);
     for (const p of state?.players ?? []) map.set(p.room_player_id, p.is_connected);
     return map;
   }, [players, state?.players]);
-  const {
-    latest: liveReaction,
-    react,
-    busy: reactBusy,
-  } = useRoomReactions({
-    roomId: room.id,
-    roundId: round.id,
-    enabled: true,
-    nameByPlayerId,
-  });
-
   const meSquad = useMemo(() => squads.find((s) => s.is_self), [squads]);
   const others = useMemo(() => squads.filter((s) => !s.is_self), [squads]);
   const playerStrips = useMemo(() => state?.players ?? [], [state?.players]);
@@ -135,14 +113,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
 
   const desktopLayout = desktopArenaLayout(squads.length);
   const opponentDuel = desktopLayout === 'duel' ? others[0] : null;
-
-  useEffect(() => {
-    if (!liveReaction || liveReaction.id === lastReactionId.current) return;
-    lastReactionId.current = liveReaction.id;
-    const emoji = reactionEmoji(liveReaction.reactionKey);
-    const line = `${liveReaction.displayName} reacted ${emoji}`;
-    pushNote('reaction', line, `react:${liveReaction.id}`);
-  }, [liveReaction, pushNote]);
 
   const totalSlots = Math.max(1, squads.length) * SQUAD_SIZE;
   const filledSlots = squads.reduce((n, s) => n + s.picks_count, 0);
@@ -607,20 +577,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     </section>
   );
 
-  const onReact = async (key: string) => {
-    unlockAudio();
-    playSfx('click');
-    try {
-      await react(key, {
-        roomPlayerId: me.id,
-        displayName: me.display_name,
-        avatar: me.avatar,
-      });
-    } catch {
-      /* rate limited / mapped — toast not required */
-    }
-  };
-
   const renderSquad = (s: SquadView, layout: 'vertical' | 'compact') => (
     <ArenaSquadPanel
       key={s.room_player_id}
@@ -634,27 +590,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     />
   );
 
-  const reactionBar = (
-    <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="arena-reactions">
-      {ARENA_REACTIONS.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          className={`flex h-11 min-w-[44px] items-center justify-center rounded-lg border border-[#303238] bg-[#17191E] px-2.5 text-base transition motion-reduce:transition-none disabled:opacity-50 ${
-            liveReaction?.reactionKey === r.id && liveReaction.local
-              ? 'scale-110 border-[#B9F52C]/60'
-              : ''
-          }`}
-          disabled={reactBusy}
-          title={r.label}
-          onClick={() => void onReact(r.id)}
-        >
-          {r.emoji}
-        </button>
-      ))}
-    </div>
-  );
-
   return (
     <div
       data-testid="arena-board"
@@ -663,7 +598,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     >
       {/* Desktop arena (≥1024px) — You | Auction | Opponents */}
       <div className="hidden lg:block" data-testid="arena-desktop" data-arena-layout={desktopLayout}>
-        <div className="mb-2">{reactionBar}</div>
         <div
           className="grid gap-3 lg:grid-cols-[minmax(0,0.26fr)_minmax(0,0.44fr)_minmax(0,0.3fr)] xl:grid-cols-[minmax(0,0.24fr)_minmax(0,0.46fr)_minmax(0,0.3fr)]"
           data-testid="arena-three-column"
@@ -757,7 +691,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
 
         {mobileTab === 'auction' && (
           <div className="space-y-3 pb-2" data-testid="arena-mobile-auction">
-            {reactionBar}
             {center}
             {renderBidPass('')}
           </div>

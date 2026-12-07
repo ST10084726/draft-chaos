@@ -54,11 +54,6 @@ export const GAME_REACTIONS = [
   { id: 'cooked', emoji: '🍳', label: 'Cooked' },
 ] as const;
 
-/** Compact Arena reaction strip — rate-limited in the host RPC. */
-export const ARENA_REACTIONS = GAME_REACTIONS.filter((r) =>
-  ['fire', 'laugh', 'skull', 'shock'].includes(r.id),
-);
-
 export const DRAFT_TITLES = [
   'Certified Chef',
   'Budget Merchant',

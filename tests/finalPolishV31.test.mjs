@@ -48,16 +48,9 @@ test('food UPDATE SQL targets Soft Serve and priority missing items', () => {
   assert.match(sql, /Irresistiblebliss/);
 });
 
-test('AuctionBoard uses room reaction feed', () => {
+test('AuctionBoard has no interactive arena emoji reactions', () => {
   const src = readFileSync('src/components/game/AuctionBoard.tsx', 'utf8');
-  assert.match(src, /useRoomReactions/);
-  assert.match(src, /reacted/);
-  assert.doesNotMatch(src, /postDraftReaction\(round\.id/);
-});
-
-test('reaction rate limit and dedupe', () => {
-  const src = readFileSync('src/hooks/useRoomReactions.ts', 'utf8');
-  assert.match(src, /RATE_MS = 2000/);
-  assert.match(src, /seen\.current/);
-  assert.match(src, /local:/);
+  assert.doesNotMatch(src, /useRoomReactions/);
+  assert.doesNotMatch(src, /arena-reactions/);
+  assert.doesNotMatch(src, /ARENA_REACTIONS/);
 });
