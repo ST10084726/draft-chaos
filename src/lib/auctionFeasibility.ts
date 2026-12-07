@@ -8,9 +8,9 @@ export interface AuctionCatalogItem {
   price: number;
 }
 
-/** Minimum legal bid: $1 on fresh item, else current + $1 (starting_price is always $0). */
+/** Minimum legal bid: $0 when no bid yet, else current + $1 (starting_price is always $0). */
 export function nextBidAmount(_startingPrice: number, currentBid: number | null): number {
-  if (currentBid == null) return 1;
+  if (currentBid == null) return 0;
   return currentBid + 1;
 }
 
@@ -24,7 +24,7 @@ export function clampBidAmount(options: {
   budget: number;
 }): number {
   const { minNext, budget } = options;
-  const floor = Math.max(minNext, 1);
+  const floor = Math.max(minNext, 0);
   const capped = Math.min(Math.floor(options.amount), budget);
   return Math.max(floor, capped);
 }
@@ -45,7 +45,7 @@ export function canAffordAuctionBid(options: {
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
 
   const bidParsed = parseMoneyAmount(bid);
-  if (!bidParsed.ok || bidParsed.value < 1) return { ok: false, reason: 'INVALID_BID' };
+  if (!bidParsed.ok || bidParsed.value < 0) return { ok: false, reason: 'INVALID_BID' };
 
   const afford = isAffordable(budget, bid);
   if (!afford.ok) return { ok: false, reason: afford.reason ?? 'INSUFFICIENT_FUNDS' };

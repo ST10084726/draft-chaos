@@ -566,7 +566,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
                 ${livePrice}
               </p>
               {waitingFirst ? (
-                <p className="mt-1 text-xs text-[#A1A1AA]">Waiting for first bid (min $1)</p>
+                <p className="mt-1 text-xs text-[#A1A1AA]">Waiting for first bid (from $0)</p>
               ) : null}
             </div>
             <div>

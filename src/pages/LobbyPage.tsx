@@ -130,6 +130,7 @@ export function LobbyPage() {
       );
       await refresh();
     } catch (err) {
+      console.error('[LobbyPage] start_live_auction failed', err);
       setActionError(err instanceof Error ? err.message : 'UNKNOWN');
     } finally {
       setBusy(false);

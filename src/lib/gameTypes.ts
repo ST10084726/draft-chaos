@@ -359,6 +359,12 @@ export function mapRoomError(code: string): { title: string; hint: string } {
         title: 'Bid amount rejected.',
         hint: 'Bid must be at least the minimum legal next bid and not above your budget.',
       };
+    case 'AUCTION_SCHEMA_MISMATCH':
+      return {
+        title: 'Auction database rules out of date.',
+        hint:
+          'Apply scripts/SETUP_AUCTION_ZERO_START_V2_8_1.sql in Supabase (starting_price $0). Check the browser console for the exact Postgres error.',
+      };
     case 'CANNOT_PASS_WHILE_LEADING':
       return { title: 'You are winning this item.', hint: 'Stay on the bid or wait out the clock.' };
     case 'ALREADY_PASSED':
@@ -505,7 +511,26 @@ export function extractRpcError(err: unknown): string {
   if (maybe.code === '23505' || raw.includes('ROUNDS_ROOM_ID_ROUND_NUMBER') || raw.includes('DUPLICATE KEY')) {
     return 'DUPLICATE_ROUND';
   }
+  if (
+    maybe.code === '23514' ||
+    raw.includes('CHECK CONSTRAINT') ||
+    raw.includes('VIOLATES CHECK')
+  ) {
+    return 'AUCTION_SCHEMA_MISMATCH';
+  }
   return maybe.message || 'UNKNOWN';
+}
+
+/** Log full PostgREST / Postgres payload for RPC failures (devtools). */
+export function logSupabaseRpcError(scope: string, err: unknown): void {
+  if (typeof console === 'undefined' || !err || typeof err !== 'object') return;
+  const e = err as { message?: string; code?: string; details?: string; hint?: string };
+  console.error(`[${scope}]`, {
+    message: e.message,
+    code: e.code,
+    details: e.details,
+    hint: e.hint,
+  });
 }
 
 export interface DraftCardView {

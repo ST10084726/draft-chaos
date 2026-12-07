@@ -5,7 +5,7 @@ import type {
   Room,
   RoomPlayer,
 } from '@/lib/gameTypes';
-import { extractRpcError } from '@/lib/gameTypes';
+import { extractRpcError, logSupabaseRpcError } from '@/lib/gameTypes';
 
 type RoomPayload = { room: Room; player: RoomPlayer; reconnected?: boolean };
 
@@ -92,7 +92,10 @@ export async function startLiveAuction(
     p_mode: mode,
     p_category_slug: categorySlug ?? null,
   });
-  if (error) throw new Error(extractRpcError(error));
+  if (error) {
+    logSupabaseRpcError('start_live_auction', error);
+    throw new Error(extractRpcError(error));
+  }
   return data as { room: Room; already_started?: boolean; mode?: string };
 }
 

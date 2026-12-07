@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 function nextBidAmount(_startingPrice, currentBid) {
-  if (currentBid == null) return 1;
+  if (currentBid == null) return 0;
   return currentBid + 1;
 }
 
@@ -11,14 +11,14 @@ function isValidAuctionStartPrice(price) {
 }
 
 function clampBidAmount({ amount, minNext, budget }) {
-  const floor = Math.max(minNext, 1);
+  const floor = Math.max(minNext, 0);
   const capped = Math.min(Math.floor(amount), budget);
   return Math.max(floor, capped);
 }
 
 function canAffordAuctionBid({ bid, budget, picksCount, remainingCatalog, ownedIds, keepReserve = false }) {
   if (picksCount >= 5) return { ok: false, reason: 'DRAFT_FULL' };
-  if (!Number.isInteger(bid) || bid < 1) return { ok: false, reason: 'INVALID_BID' };
+  if (!Number.isInteger(bid) || bid < 0) return { ok: false, reason: 'INVALID_BID' };
   if (bid > budget) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
   if (!keepReserve) return { ok: true };
   const slotsAfter = 5 - (picksCount + 1);
@@ -92,8 +92,9 @@ test('auction start price is always $0', () => {
   assert.equal(isValidAuctionStartPrice(1), false);
 });
 
-test('first bid is $1; then +$1', () => {
-  assert.equal(nextBidAmount(0, null), 1);
+test('first bid from $0; then +$1', () => {
+  assert.equal(nextBidAmount(0, null), 0);
+  assert.equal(nextBidAmount(0, 0), 1);
   assert.equal(nextBidAmount(0, 3), 4);
 });
 
