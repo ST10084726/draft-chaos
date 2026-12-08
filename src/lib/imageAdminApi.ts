@@ -1,4 +1,9 @@
+import { isCatalogCategoryActive } from '@/data/categories';
 import { getSupabase } from '@/lib/supabase';
+
+function catalogRowsForActiveCategories<T extends { category_slug: string }>(rows: T[]): T[] {
+  return rows.filter((r) => isCatalogCategoryActive(r.category_slug));
+}
 
 const TOKEN_KEY = 'draft-chaos-image-admin-token';
 
@@ -119,7 +124,7 @@ export async function fetchImageCatalogPage(
     p_offset: options.offset ?? 0,
   });
   if (error) throw error;
-  return (data ?? []) as ImageCatalogRow[];
+  return catalogRowsForActiveCategories((data ?? []) as ImageCatalogRow[]);
 }
 
 export async function countImageCatalogAdmin(token: string, options: CatalogAdminListOptions): Promise<number> {
@@ -148,7 +153,7 @@ export type CategoryReviewProgress = {
 export async function fetchCategoryReviewProgress(token: string): Promise<CategoryReviewProgress[]> {
   const { data, error } = await getSupabase().rpc('get_category_review_progress', { p_token: token });
   if (error) throw error;
-  return (data ?? []) as CategoryReviewProgress[];
+  return catalogRowsForActiveCategories((data ?? []) as CategoryReviewProgress[]);
 }
 
 const QUEUE_PAGE = 500;
@@ -186,7 +191,7 @@ export async function fetchImageReviewQueue(
     p_offset: options?.offset ?? 0,
   });
   if (error) throw error;
-  return (data ?? []) as ImageCatalogRow[];
+  return catalogRowsForActiveCategories((data ?? []) as ImageCatalogRow[]);
 }
 
 /** Loads full queue (all pages) — avoids silent 1k truncate. */

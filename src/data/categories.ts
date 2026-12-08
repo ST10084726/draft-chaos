@@ -871,6 +871,10 @@ export function isCategoryPlayable(cat: CategoryDef): boolean {
   return !DEACTIVATED_CATEGORY_SLUG_SET.has(cat.slug);
 }
 
+export function isCatalogCategoryActive(slug: string): boolean {
+  return !DEACTIVATED_CATEGORY_SLUG_SET.has(slug);
+}
+
 /** Categories offered in solo, lobby, host pick, nominations, and random. */
 export const PLAYABLE_CATEGORY_LIBRARY = CATEGORY_LIBRARY.filter(isCategoryPlayable);
 

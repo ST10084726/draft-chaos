@@ -45,3 +45,12 @@ test('seed generator respects deactivated is_active', () => {
   assert.match(gen, /DEACTIVATED_CATEGORY_SLUG_SET/);
   assert.match(gen, /is_active/);
 });
+
+test('image admin hides deactivated categories', () => {
+  const admin = readFileSync('src/pages/admin/AdminImagesPage.tsx', 'utf8');
+  const api = readFileSync('src/lib/imageAdminApi.ts', 'utf8');
+  assert.match(admin, /isCatalogCategoryActive/);
+  assert.match(api, /catalogRowsForActiveCategories/);
+  const sql = readFileSync('scripts/SETUP_IMAGE_ADMIN_ACTIVE_CATEGORIES_V3_14.sql', 'utf8');
+  assert.match(sql, /WHERE c\.is_active/);
+});

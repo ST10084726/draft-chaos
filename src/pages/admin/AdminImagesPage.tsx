@@ -31,6 +31,7 @@ import {
   visiblePageNumbers,
   type CatalogStatusFilter,
 } from '@/lib/catalogAdminFilters';
+import { isCatalogCategoryActive } from '@/data/categories';
 import { resolveGameImageUrl } from '@/lib/imageService';
 import { createReviewDraftStore } from '@/lib/reviewDraft';
 import type { BulkApproveRow } from '@/lib/imageAdminApi';
@@ -112,14 +113,23 @@ function AdminImagesDashboard() {
 
   const categoryOptions = useMemo(
     () =>
-      progress.map((p) => ({
-        categoryId: p.category_id,
-        categorySlug: p.category_slug,
-        categoryName: p.category_name,
-        itemCount: Number(p.total_active),
-      })),
+      progress
+        .filter((p) => isCatalogCategoryActive(p.category_slug))
+        .map((p) => ({
+          categoryId: p.category_id,
+          categorySlug: p.category_slug,
+          categoryName: p.category_name,
+          itemCount: Number(p.total_active),
+        })),
     [progress],
   );
+
+  useEffect(() => {
+    if (categorySlug && !isCatalogCategoryActive(categorySlug)) {
+      setCategoryId(null);
+      setCategorySlug(null);
+    }
+  }, [categorySlug, progress]);
 
   const loadMeta = useCallback(async () => {
     const cred = credential();
