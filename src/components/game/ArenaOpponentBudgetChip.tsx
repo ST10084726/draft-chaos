@@ -14,7 +14,7 @@ export function ArenaOpponentBudgetChip({ player, auction, onPress }: Props) {
   return (
     <Tag
       type={onPress ? 'button' : undefined}
-      className="min-w-[7.5rem] shrink-0 rounded-lg border border-[#303238] bg-[#17191E] px-2 py-1.5 text-left"
+      className="w-full min-w-[7.25rem] shrink-0 rounded-lg border border-[#303238]/90 bg-[#17191E] px-2.5 py-2 text-left"
       onClick={onPress}
     >
       <p className="truncate text-[11px] font-semibold text-[#F5F5F5]">

@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from '@/components/Navbar';
+import { subscribeMobileArenaChrome } from '@/lib/arenaChrome';
 import { MessageTicker } from '@/components/MessageTicker';
 import { HomePage } from '@/pages/HomePage';
 import { HowToPlayPage } from '@/pages/HowToPlayPage';
@@ -17,10 +19,17 @@ function App() {
   const inRoom = pathname.startsWith('/room/');
   const isDevAudit = import.meta.env.DEV && pathname.startsWith('/dev/');
   const isImageAdmin = pathname.startsWith('/admin/images');
+  const [hideGlobalNavMobileArena, setHideGlobalNavMobileArena] = useState(false);
+
+  useEffect(() => subscribeMobileArenaChrome(setHideGlobalNavMobileArena), []);
 
   return (
     <div className="min-h-screen flex flex-col">
-      {!isDevAudit && !isImageAdmin && <Navbar />}
+      {!isDevAudit && !isImageAdmin && (
+        <div className={hideGlobalNavMobileArena ? 'max-lg:hidden' : undefined}>
+          <Navbar />
+        </div>
+      )}
       {!inRoom && !isDevAudit && !isImageAdmin && <MessageTicker />}
       <main className="flex-1">
         <Routes>

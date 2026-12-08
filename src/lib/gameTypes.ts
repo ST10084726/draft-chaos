@@ -90,6 +90,7 @@ export interface DraftLineupPick {
   item_family?: string | null;
   price_paid: number;
   is_auto_filled: boolean;
+  allocation_kind?: string | null;
   image_url?: string | null;
   meme_tag?: string | null;
   description?: string | null;

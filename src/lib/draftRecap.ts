@@ -1,5 +1,14 @@
 import { formatAcquisitionPrice, sumActualSpending } from '@/lib/acquisitionPrice';
-import { resolveGameImageUrl } from '@/lib/imageService';
+import { recapImageKey, preloadRecapImages } from '@/lib/recapImagePrep';
+import {
+  measureSquadCardHeight,
+  recapContentWidth,
+  recapGridSpec,
+  recapPaddingX,
+  recapRowGap,
+  RECAP_WIDTH,
+} from '@/lib/recapLayout';
+import { formatPlacementLabel } from '@/lib/sessionRanking';
 
 export type RecapFormat = 'portrait' | 'landscape' | 'story';
 
@@ -22,6 +31,7 @@ export interface RecapSquad {
   vote_count?: number;
   draft_title?: string | null;
   placement_label?: string | null;
+  rank?: number;
 }
 
 export interface RecapPayload {
@@ -31,23 +41,27 @@ export interface RecapPayload {
   starting_budget?: number;
   is_draw?: boolean;
   winner_names?: string[];
+  winner_heading?: string | null;
+  player_count?: number;
   result_caption?: string | null;
   vote_totals?: Array<{ display_name: string; votes: number }>;
   squads: RecapSquad[];
 }
 
-export const RECAP_SIZES: Record<RecapFormat, { w: number; h: number }> = {
-  portrait: { w: 1080, h: 1350 },
-  landscape: { w: 1920, h: 1080 },
-  story: { w: 1080, h: 1920 },
+export const RECAP_SIZES: Record<RecapFormat, { w: number; minH: number }> = {
+  portrait: { w: 1080, minH: 720 },
+  landscape: { w: 1920, minH: 1080 },
+  story: { w: 1080, minH: 1350 },
 };
+
+const EXPORT_SCALE = 2;
 
 const SHARE_CAPTIONS = [
   'WHO COOKED THE BETTER SQUAD?',
   'THE GROUP CHAT NEEDS TO SETTLE THIS.',
   '$20. FIVE PICKS. ZERO REGRETS.',
   'SOMEONE DEFINITELY OVERPAID.',
-  'THE DRAFT IS OVER. THE ARGUMENT ISN\'T.',
+  "THE DRAFT IS OVER. THE ARGUMENT ISN'T.",
   'THIS SQUAD NEEDS TO BE STUDIED.',
 ] as const;
 
@@ -55,25 +69,20 @@ export function pickRecapCaption(seed = Date.now()): string {
   return SHARE_CAPTIONS[Math.abs(seed) % SHARE_CAPTIONS.length]!;
 }
 
+export function recapWinnerHeading(payload: RecapPayload): string {
+  if (payload.winner_heading) return payload.winner_heading;
+  if (payload.is_draw) return 'DRAW';
+  const winners = payload.squads.filter((s) => s.is_winner);
+  if (winners.length >= 4) return 'JOINT WINNERS';
+  if (winners.length === 3) return 'THREE-WAY TIE';
+  if (winners.length === 2) return 'TWO-WAY TIE';
+  if (winners.length === 1) return 'WINNER';
+  return '';
+}
+
 export function layoutGrid(count: number, format: RecapFormat): { cols: number; rows: number } {
-  if (count <= 1) return { cols: 1, rows: 1 };
-  if (count === 2) {
-    if (format === 'landscape') return { cols: 2, rows: 1 };
-    return { cols: 1, rows: 2 };
-  }
-  if (count === 3) {
-    if (format === 'landscape') return { cols: 3, rows: 1 };
-    return { cols: 1, rows: 3 };
-  }
-  if (count === 4) return { cols: 2, rows: 2 };
-  if (count === 5) {
-    if (format === 'landscape') return { cols: 3, rows: 2 };
-    return { cols: 2, rows: 3 };
-  }
-  // six
-  if (format === 'landscape') return { cols: 3, rows: 2 };
-  if (format === 'story') return { cols: 2, rows: 3 };
-  return { cols: 2, rows: 3 };
+  const spec = recapGridSpec(count, format, recapContentWidth(format));
+  return { cols: spec.cols, rows: spec.rows };
 }
 
 function roundRect(
@@ -92,27 +101,6 @@ function roundRect(
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
-}
-
-function loadImage(url: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    if (!url) {
-      resolve(null);
-      return;
-    }
-    const img = new Image();
-    if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
-    const timer = window.setTimeout(() => resolve(null), 8000);
-    img.onload = () => {
-      window.clearTimeout(timer);
-      resolve(img);
-    };
-    img.onerror = () => {
-      window.clearTimeout(timer);
-      resolve(null);
-    };
-    img.src = url;
-  });
 }
 
 function drawCover(
@@ -134,7 +122,38 @@ function drawCover(
   ctx.restore();
 }
 
-async function drawSquadCard(
+function drawWrappedLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number,
+): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width <= maxWidth) {
+      line = next;
+    } else {
+      if (line) lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  const use = lines.slice(0, maxLines);
+  if (lines.length > maxLines && use.length) {
+    const last = use[use.length - 1]!;
+    use[use.length - 1] = last.length > 1 ? `${last.slice(0, Math.max(1, last.length - 1))}…` : last;
+  }
+  use.forEach((ln, i) => ctx.fillText(ln, x, y + i * lineHeight));
+  return use.length * lineHeight;
+}
+
+function drawSquadCard(
   ctx: CanvasRenderingContext2D,
   squad: RecapSquad,
   x: number,
@@ -153,17 +172,23 @@ async function drawSquadCard(
   ctx.stroke();
 
   const pad = 14;
-  ctx.fillStyle = '#F5F5F5';
-  ctx.font = '700 22px "Space Grotesk", system-ui, sans-serif';
   const title = `${squad.avatar ? `${squad.avatar} ` : ''}${squad.display_name}`;
-  ctx.fillText(title.slice(0, 26), x + pad, y + 28);
+  ctx.fillStyle = '#F5F5F5';
+  ctx.font = '700 20px "Space Grotesk", system-ui, sans-serif';
+  drawWrappedLines(ctx, title, x + pad, y + 24, w - pad * 2 - 80, 22, 2);
 
-  const status = squad.placement_label ?? (squad.is_winner ? 'WINNER' : '');
+  const status =
+    squad.placement_label ??
+    (squad.is_winner
+      ? 'WINNER'
+      : typeof squad.rank === 'number'
+        ? formatPlacementLabel(squad.rank)
+        : '');
   if (status) {
     ctx.fillStyle = squad.is_winner ? '#FBBF24' : '#A1A1AA';
-    ctx.font = '800 14px "Archivo Black", system-ui, sans-serif';
+    ctx.font = '800 12px "Archivo Black", system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(status, x + w - pad, y + 26);
+    ctx.fillText(status.slice(0, 22), x + w - pad, y + 22);
     ctx.textAlign = 'left';
   }
 
@@ -173,13 +198,14 @@ async function drawSquadCard(
   const votes =
     typeof squad.vote_count === 'number' ? ` · ${squad.vote_count} vote${squad.vote_count === 1 ? '' : 's'}` : '';
   ctx.fillStyle = '#B9F52C';
-  ctx.font = '600 14px "Space Grotesk", system-ui, sans-serif';
-  ctx.fillText(`Spent $${spent} · $${remaining} left${votes}`, x + pad, y + 48);
+  ctx.font = '600 13px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText(`Spent $${spent} · $${remaining} left${votes}`, x + pad, y + 52);
 
   const gap = 8;
   const slotW = (w - pad * 2 - gap * 4) / 5;
-  const slotH = Math.min(h - 68, Math.max(110, slotW * 1.25));
-  const slotY = y + 58;
+  const slotImgH = Math.min((h - 70) * 0.62, Math.max(72, slotW * 1.35));
+  const slotH = slotImgH + 32;
+  const slotY = y + 60;
 
   for (let i = 0; i < 5; i++) {
     const pick = squad.picks[i];
@@ -188,36 +214,44 @@ async function drawSquadCard(
     ctx.fillStyle = '#0C0D10';
     ctx.fill();
 
-    const imgH = slotH - 36;
     if (pick) {
-      const resolved = resolveGameImageUrl({
+      const key = recapImageKey(
+        {
+          name: pick.item_name,
+          imageUrl: pick.image_url,
+          itemId: pick.category_item_id,
+          categorySlug,
+        },
         categorySlug,
-        name: pick.item_name,
-        imageUrl: pick.image_url,
-        itemId: pick.category_item_id,
-      }) ?? pick.image_url ?? '';
-      const img = images.get(resolved) ?? null;
+      );
+      const img = images.get(key) ?? null;
       if (img) {
-        drawCover(ctx, img, sx + 2, slotY + 2, slotW - 4, imgH - 2, 12);
+        drawCover(ctx, img, sx + 2, slotY + 2, slotW - 4, slotImgH - 2, 12);
       } else {
         ctx.fillStyle = '#303238';
-        roundRect(ctx, sx + 2, slotY + 2, slotW - 4, imgH - 2, 12);
+        roundRect(ctx, sx + 2, slotY + 2, slotW - 4, slotImgH - 2, 12);
         ctx.fill();
         ctx.fillStyle = '#A1A1AA';
-        ctx.font = '700 18px "Archivo Black", system-ui, sans-serif';
-        ctx.fillText((pick.item_name[0] || '?').toUpperCase(), sx + slotW / 2 - 6, slotY + imgH / 2);
+        ctx.font = '700 16px "Archivo Black", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText((pick.item_name[0] || '?').toUpperCase(), sx + slotW / 2, slotY + slotImgH / 2);
+        ctx.textAlign = 'left';
       }
 
       ctx.fillStyle = '#F5F5F5';
-      ctx.font = '600 11px "Space Grotesk", system-ui, sans-serif';
-      const name = pick.item_name.length > 13 ? `${pick.item_name.slice(0, 11)}…` : pick.item_name;
-      ctx.fillText(name, sx + 4, slotY + slotH - 18);
+      ctx.font = '600 10px "Space Grotesk", system-ui, sans-serif';
+      drawWrappedLines(ctx, pick.item_name, sx + 3, slotY + slotImgH + 12, slotW - 4, 12, 2);
       ctx.fillStyle = '#B9F52C';
-      ctx.font = '800 12px "Archivo Black", system-ui, sans-serif';
+      ctx.font = '800 11px "Archivo Black", system-ui, sans-serif';
       const kind = pick.allocation_kind ?? (pick.is_auto_filled ? 'free_autofill' : 'purchased');
-      ctx.fillText(formatAcquisitionPrice(pick.price_paid, kind), sx + 4, slotY + slotH - 4);
+      ctx.fillText(formatAcquisitionPrice(pick.price_paid, kind), sx + 3, slotY + slotH - 4);
     }
   }
+}
+
+export interface RenderRecapResult {
+  blob: Blob;
+  failedImages: string[];
 }
 
 export async function renderDraftRecap(
@@ -225,6 +259,15 @@ export async function renderDraftRecap(
   format: RecapFormat = 'portrait',
   options?: { onlyPlayerId?: string | null; caption?: string | null },
 ): Promise<Blob> {
+  const result = await renderDraftRecapDetailed(payload, format, options);
+  return result.blob;
+}
+
+export async function renderDraftRecapDetailed(
+  payload: RecapPayload,
+  format: RecapFormat = 'portrait',
+  options?: { onlyPlayerId?: string | null; caption?: string | null },
+): Promise<RenderRecapResult> {
   const squads = options?.onlyPlayerId
     ? payload.squads.filter((s) => s.room_player_id === options.onlyPlayerId)
     : payload.squads;
@@ -234,38 +277,33 @@ export async function renderDraftRecap(
     await document.fonts.ready.catch(() => undefined);
   }
 
-  const urls = new Set<string>();
-  for (const squad of squads) {
-    for (const pick of squad.picks) {
-      const resolved =
-        resolveGameImageUrl({
-          categorySlug: payload.category_slug,
-          name: pick.item_name,
-          imageUrl: pick.image_url,
-          itemId: pick.category_item_id,
-        }) ?? pick.image_url;
-      if (resolved) urls.add(resolved);
-    }
-  }
-
-  const images = new Map<string, HTMLImageElement | null>();
-  await Promise.all(
-    [...urls].map(async (url) => {
-      images.set(url, await loadImage(url));
-    }),
+  const pickRefs = squads.flatMap((s) =>
+    (s.picks ?? []).map((pick) => ({
+      name: pick.item_name,
+      imageUrl: pick.image_url,
+      itemId: pick.category_item_id,
+      categorySlug: payload.category_slug,
+    })),
   );
+  const { images, failed } = await preloadRecapImages(pickRefs);
 
-  const loaded = [...images.values()].filter(Boolean).length;
-  if (urls.size > 0 && loaded === 0) {
-    throw new Error('IMAGES_FAILED');
-  }
+  const w = RECAP_WIDTH[format];
+  const contentW = recapContentWidth(format);
+  const grid = recapGridSpec(squads.length, format, contentW);
+  const cardH = Math.max(grid.cardHeight, measureSquadCardHeight(grid.cardWidth));
 
-  const { w, h } = RECAP_SIZES[format];
+  const headerH = 168;
+  const footerH = 48;
+  const rowGap = recapRowGap();
+  const totalGridH = grid.rows * cardH + Math.max(0, grid.rows - 1) * rowGap;
+  const h = Math.max(RECAP_SIZES[format].minH, headerH + totalGridH + footerH + 28);
+
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w * EXPORT_SCALE;
+  canvas.height = h * EXPORT_SCALE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('CANVAS_UNSUPPORTED');
+  ctx.scale(EXPORT_SCALE, EXPORT_SCALE);
 
   const gradient = ctx.createLinearGradient(0, 0, w, h);
   gradient.addColorStop(0, '#0C0D10');
@@ -276,76 +314,60 @@ export async function renderDraftRecap(
 
   ctx.fillStyle = 'rgba(185, 245, 44, 0.08)';
   ctx.beginPath();
-  ctx.arc(w * 0.85, h * 0.08, w * 0.22, 0, Math.PI * 2);
+  ctx.arc(w * 0.85, h * 0.06, w * 0.18, 0, Math.PI * 2);
   ctx.fill();
 
+  const padX = recapPaddingX();
   ctx.fillStyle = '#B9F52C';
-  ctx.font = '800 42px "Archivo Black", system-ui, sans-serif';
-  ctx.fillText('DRAFT CHAOS', 40, 56);
+  ctx.font = '800 36px "Archivo Black", system-ui, sans-serif';
+  ctx.fillText('DRAFT CHAOS', padX, 48);
   ctx.fillStyle = '#F5F5F5';
-  ctx.font = '800 34px "Archivo Black", system-ui, sans-serif';
-  ctx.fillText('THE CHAOS RECAP', 40, 98);
+  ctx.font = '800 28px "Archivo Black", system-ui, sans-serif';
+  ctx.fillText('THE CHAOS RECAP', padX, 82);
 
+  const players = payload.player_count ?? squads.length;
   ctx.fillStyle = '#A1A1AA';
-  ctx.font = '600 20px "Space Grotesk", system-ui, sans-serif';
-  ctx.fillText(payload.category_name, 40, 130);
+  ctx.font = '600 18px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText(`${payload.category_name} · ${players} player${players === 1 ? '' : 's'}`, padX, 108);
 
-  const resultLine = payload.is_draw
-    ? 'DRAW · JOINT WINNERS'
-    : payload.winner_names?.length
-      ? `WINNER · ${payload.winner_names.join(' · ')}`
-      : '';
-  if (resultLine) {
+  const heading = recapWinnerHeading(payload);
+  const names = payload.winner_names?.length ? payload.winner_names.join(' · ') : '';
+  if (heading) {
     ctx.fillStyle = payload.is_draw ? '#AC66FF' : '#FBBF24';
-    ctx.font = '700 22px "Space Grotesk", system-ui, sans-serif';
-    ctx.fillText(resultLine, 40, 160);
+    ctx.font = '800 20px "Archivo Black", system-ui, sans-serif';
+    ctx.fillText(heading, padX, 134);
+    if (names) {
+      ctx.fillStyle = '#F5F5F5';
+      ctx.font = '600 16px "Space Grotesk", system-ui, sans-serif';
+      ctx.fillText(names.slice(0, 64), padX, 156);
+    }
   }
 
-  const caption = options?.caption ?? payload.result_caption ?? pickRecapCaption();
-  ctx.fillStyle = 'rgba(185, 245, 44, 0.85)';
-  ctx.font = '700 16px "Space Grotesk", system-ui, sans-serif';
-  ctx.fillText(caption, 40, 186);
-
-  const { cols, rows } = layoutGrid(squads.length, format);
-  const padX = 28;
-  const padTop = 210;
-  const padBottom = 56;
-  const gap = 14;
-  const cellW = (w - padX * 2 - gap * (cols - 1)) / cols;
-  const cellH = (h - padTop - padBottom - gap * (rows - 1)) / rows;
   const starting = payload.starting_budget ?? 20;
-
+  const padTop = headerH;
   for (let i = 0; i < squads.length; i++) {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    const x = padX + col * (cellW + gap);
-    const y = padTop + row * (cellH + gap);
-    await drawSquadCard(
-      ctx,
-      squads[i],
-      x,
-      y,
-      cellW,
-      Math.min(cellH, 320),
-      starting,
-      payload.category_slug,
-      images,
-    );
+    const col = i % grid.cols;
+    const row = Math.floor(i / grid.cols);
+    const x = padX + col * (grid.cardWidth + grid.gapX);
+    const y = padTop + row * (cardH + rowGap);
+    drawSquadCard(ctx, squads[i]!, x, y, grid.cardWidth, cardH, starting, payload.category_slug, images);
   }
 
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.font = '600 16px "Space Grotesk", system-ui, sans-serif';
-  ctx.fillText(payload.site_url ?? 'https://draft-chaos.vercel.app/', 40, h - 24);
+  const slogan = options?.caption ?? payload.result_caption ?? pickRecapCaption();
+  const footerY = padTop + totalGridH + 20;
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '600 15px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText(payload.site_url ?? 'https://draft-chaos.vercel.app/', padX, footerY);
   ctx.textAlign = 'right';
-  ctx.fillText(caption.slice(0, 42), w - 40, h - 24);
+  ctx.fillStyle = 'rgba(185, 245, 44, 0.75)';
+  ctx.fillText(slogan.slice(0, 48), w - padX, footerY);
   ctx.textAlign = 'left';
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) reject(new Error('BLOB_FAILED'));
-      else resolve(blob);
-    }, 'image/png');
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('BLOB_FAILED'))), 'image/png');
   });
+
+  return { blob, failedImages: failed };
 }
 
 export async function downloadBlob(blob: Blob, filename: string) {
@@ -380,42 +402,60 @@ export function buildRecapPayloadFromPostDraft(state: {
     money_spent?: number;
     draft_title?: string | null;
     picks: RecapPick[];
+    budget_remaining?: number;
   }>;
-  scores?: Array<{ room_player_id: string; vote_count: number; is_winner?: boolean }>;
+  scores?: Array<{ room_player_id: string; vote_count: number; is_winner?: boolean; placement?: number }>;
   result_payload?: { winner_ids?: string[]; is_draw?: boolean; headline?: string } | null;
   round?: { selected_category_slug?: string | null };
   category_name?: string;
+  winner_heading?: string | null;
+  placements?: Array<{ room_player_id: string; rank: number; placement_label?: string }>;
 }): RecapPayload {
   const winnerIds = new Set(state.result_payload?.winner_ids ?? []);
   const isDraw = Boolean(state.result_payload?.is_draw);
   const scores = state.scores ?? [];
+  const placementById = new Map(
+    (state.placements ?? []).map((p) => [p.room_player_id, p] as const),
+  );
+
+  const squads = state.lineups.map((l) => {
+    const isWinner = winnerIds.has(l.room_player_id);
+    const place = placementById.get(l.room_player_id);
+    const scoreRow = scores.find((s) => s.room_player_id === l.room_player_id);
+    const rank = place?.rank ?? scoreRow?.placement;
+    return {
+      room_player_id: l.room_player_id,
+      display_name: l.display_name,
+      avatar: l.avatar,
+      draft_title: l.draft_title,
+      is_winner: isWinner,
+      rank,
+      placement_label:
+        place?.placement_label ??
+        (isDraw && isWinner ? 'JOINT WINNER' : isWinner ? 'WINNER' : rank ? undefined : null),
+      vote_count: scoreRow?.vote_count,
+      picks: l.picks,
+      budget_remaining:
+        typeof l.budget_remaining === 'number'
+          ? l.budget_remaining
+          : Math.max(0, 20 - sumActualSpending(l.picks)),
+    };
+  });
+
   return {
     category_name: state.category_name ?? state.round?.selected_category_slug ?? 'Draft',
     category_slug: state.round?.selected_category_slug,
     site_url: 'https://draft-chaos.vercel.app/',
     starting_budget: 20,
+    player_count: state.lineups.length,
     is_draw: isDraw,
     result_caption: pickRecapCaption(),
-    winner_names: state.lineups
-      .filter((l) => winnerIds.has(l.room_player_id))
-      .map((l) => l.display_name),
+    winner_heading: state.winner_heading ?? null,
+    winner_names: state.lineups.filter((l) => winnerIds.has(l.room_player_id)).map((l) => l.display_name),
     vote_totals: scores.map((s) => {
       const lineup = state.lineups.find((l) => l.room_player_id === s.room_player_id);
       return { display_name: lineup?.display_name ?? 'Player', votes: s.vote_count };
     }),
-    squads: state.lineups.map((l) => {
-      const isWinner = winnerIds.has(l.room_player_id);
-      return {
-        room_player_id: l.room_player_id,
-        display_name: l.display_name,
-        avatar: l.avatar,
-        draft_title: l.draft_title,
-        is_winner: isWinner,
-        placement_label: isDraw && isWinner ? 'JOINT WINNER' : isWinner ? 'WINNER' : null,
-        vote_count: scores.find((s) => s.room_player_id === l.room_player_id)?.vote_count,
-        picks: l.picks,
-        budget_remaining: Math.max(0, 20 - sumActualSpending(l.picks)),
-      };
-    }),
+    squads,
   };
 }

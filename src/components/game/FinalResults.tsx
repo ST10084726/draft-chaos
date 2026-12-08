@@ -10,12 +10,16 @@ import { forceMeme } from '@/lib/memeReactions';
 import {
   buildRecapPayloadFromPostDraft,
   downloadBlob,
-  renderDraftRecap,
+  renderDraftRecapDetailed,
   shareOrDownloadBlob,
   type RecapFormat,
 } from '@/lib/draftRecap';
 import { createGameRecapShare } from '@/lib/recapApi';
-import { competitionRanksByScore, sessionWinnerHeadline } from '@/lib/sessionRanking';
+import {
+  competitionRanksByScore,
+  formatPlacementLabel,
+  sessionWinnerHeadline,
+} from '@/lib/sessionRanking';
 import { playSfx } from '@/lib/sfx';
 import { Loader2, Share2, RotateCcw, Home, Trophy, Download, Link2, User } from 'lucide-react';
 
@@ -44,17 +48,34 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
     ),
   );
 
-  const recapPayload = useMemo(
-    () =>
-      buildRecapPayloadFromPostDraft({
-        lineups: state.lineups,
-        scores: state.scores,
-        result_payload: state.result_payload,
-        round: state.round ?? undefined,
-        category_name: state.category?.name ?? state.round?.selected_category_slug ?? 'Draft',
-      }),
-    [state],
-  );
+  const recapPayload = useMemo(() => {
+    const headline = sessionWinnerHeadline(rankedLeaderboard);
+    let winner_heading: string | null = null;
+    if (headline.kind === 'complete_draw') winner_heading = 'DRAW';
+    else if (headline.kind === 'joint') {
+      const n = champions.length;
+      winner_heading = n === 2 ? 'TWO-WAY TIE' : n === 3 ? 'THREE-WAY TIE' : 'JOINT WINNERS';
+    } else if (champions.length === 1) winner_heading = 'WINNER';
+
+    return buildRecapPayloadFromPostDraft({
+      lineups: state.lineups,
+      scores: state.scores,
+      result_payload: state.result_payload,
+      round: state.round ?? undefined,
+      category_name: state.category?.name ?? state.round?.selected_category_slug ?? 'Draft',
+      winner_heading,
+      placements: rankedLeaderboard.map((r) => ({
+        room_player_id: r.room_player_id,
+        rank: r.rank,
+        placement_label:
+          r.rank === 1 && headline.kind === 'joint'
+            ? 'JOINT WINNER'
+            : r.rank === 1
+              ? 'WINNER'
+              : formatPlacementLabel(r.rank),
+      })),
+    });
+  }, [state, rankedLeaderboard, champions.length]);
 
   useEffect(() => {
     playSfx('win');
@@ -73,7 +94,8 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
         setShareNote('Results link copied.');
         return;
       }
-      const blob = await renderDraftRecap(recapPayload, format, {
+      setShareNote('Preparing your recap…');
+      const { blob, failedImages } = await renderDraftRecapDetailed(recapPayload, format, {
         onlyPlayerId: mode === 'mine' ? state.me_room_player_id : null,
       });
       const filename =
@@ -91,13 +113,27 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
           'Draft Chaos — The Chaos Recap',
           `${recapPayload.category_name} · ${recapPayload.result_caption ?? ''}`.trim(),
         );
-        setShareNote(result === 'shared' ? 'Shared Chaos Recap.' : 'Downloaded Chaos Recap PNG.');
+        setShareNote(
+          result === 'shared'
+            ? failedImages.length
+              ? `Shared ( ${failedImages.length} image(s) used fallback).`
+              : 'Shared Chaos Recap.'
+            : failedImages.length
+              ? `Downloaded — ${failedImages.length} image(s) used fallback.`
+              : 'Downloaded Chaos Recap PNG.',
+        );
       } else {
         await downloadBlob(blob, filename);
-        setShareNote(mode === 'mine' ? 'Saved your squad PNG.' : 'Saved The Chaos Recap PNG.');
+        setShareNote(
+          failedImages.length
+            ? `Saved PNG — ${failedImages.length} image(s) could not load fully.`
+            : mode === 'mine'
+              ? 'Saved your squad PNG.'
+              : 'Saved The Chaos Recap PNG.',
+        );
       }
     } catch {
-      setShareNote('Could not export — wait for images and try again.');
+      setShareNote('Could not export — check connection and retry.');
     } finally {
       setSharing(false);
     }

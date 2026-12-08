@@ -23,6 +23,7 @@ test('V3.10 SQL: idempotent pass and protected_passes decrement on first insert 
 test('AuctionBoard: Pass available when cannot afford; starting bid copy', () => {
   assert.match(board, /Cannot afford next bid.*Pass still available/);
   assert.match(board, /Starting bid/);
-  assert.match(board, /arena-mobile-opponent-strip/);
+  const mobileStrip = readFileSync('src/components/game/ArenaMobileOpponentStrip.tsx', 'utf8');
+  assert.match(mobileStrip, /arena-mobile-opponent-strip/);
   assert.doesNotMatch(board, /from \$0/);
 });

@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 
 test('Chaos Recap formats and title', () => {
   const src = readFileSync('src/lib/draftRecap.ts', 'utf8');
+  const layout = readFileSync('src/lib/recapLayout.ts', 'utf8');
   assert.match(src, /portrait/);
-  assert.match(src, /1080,\s*h:\s*1350/);
-  assert.match(src, /1920,\s*h:\s*1080/);
-  assert.match(src, /1080,\s*h:\s*1920/);
+  assert.match(layout, /RECAP_WIDTH/);
+  assert.match(src, /minH:/);
+  assert.match(src, /totalGridH/);
+  assert.match(src, /preloadRecapImages/);
   assert.match(src, /THE CHAOS RECAP/);
-  assert.match(src, /JOINT WINNER/);
+  assert.match(src, /TWO-WAY TIE/);
   assert.match(src, /WHO COOKED THE BETTER SQUAD/);
 });
 

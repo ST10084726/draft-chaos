@@ -9,6 +9,7 @@ interface Props {
   amount: number;
   onChange: (value: number) => void;
   disabled?: boolean;
+  compact?: boolean;
 }
 
 export function BidAmountSelector({
@@ -19,6 +20,7 @@ export function BidAmountSelector({
   amount,
   onChange,
   disabled,
+  compact,
 }: Props) {
   const floor = nextBidAmount(startingPrice, currentBid);
   const effectiveMin = Math.max(minNext, floor);
@@ -45,9 +47,15 @@ export function BidAmountSelector({
       >
         <Minus className="h-4 w-4" />
       </button>
-      <div className="min-w-[5rem] rounded-xl border border-[#303238] bg-[#0C0D10] px-3 py-2 text-center">
-        <p className="text-[9px] uppercase tracking-wide text-[#A1A1AA]">Your bid</p>
-        <p className="font-display text-2xl tabular-nums text-[#B9F52C]">${amount}</p>
+      <div
+        className={`rounded-xl border border-[#303238] bg-[#0C0D10] text-center ${
+          compact ? 'min-w-[4.5rem] px-2 py-1.5' : 'min-w-[5rem] px-3 py-2'
+        }`}
+      >
+        {!compact ? <p className="text-[9px] uppercase tracking-wide text-[#A1A1AA]">Your bid</p> : null}
+        <p className={`font-display tabular-nums text-[#B9F52C] ${compact ? 'text-xl' : 'text-2xl'}`}>
+          ${amount}
+        </p>
       </div>
       <button
         type="button"
