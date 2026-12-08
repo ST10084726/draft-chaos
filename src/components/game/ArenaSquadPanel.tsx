@@ -1,9 +1,7 @@
 import { X } from 'lucide-react';
 import { ItemImage } from '@/components/ItemImage';
 import { BudgetMeter } from '@/components/game/BudgetMeter';
-import { PassShields } from '@/components/game/PassShields';
 import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
-import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import type { AuctionStatePayload } from '@/lib/gameTypes';
 
 export type SquadView = NonNullable<AuctionStatePayload['squads']>[number];
@@ -211,7 +209,6 @@ export function ArenaSquadPanel({
       </div>
 
       <BudgetMeter remaining={squad.budget_remaining} starting={STARTING_BUDGET} compact={compact} />
-      <PassShields remaining={squad.protected_passes ?? PROTECTED_PASSES_START} compact={compact} />
 
       {layout === 'compact' ? (
         <PickSlotsHorizontal squad={squad} highlightPickId={highlightPickId} categorySlug={categorySlug} />

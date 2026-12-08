@@ -8,11 +8,11 @@ import {
   type DraftCard,
 } from '@/lib/draftFeasibility';
 import { checkBudgetIntegrity, logBudgetAnomaly, STARTING_BUDGET } from '@/lib/affordability';
-import { PROTECTED_PASSES_START, soloSkipResult } from '@/lib/protectedPasses';
+import { GROUP_SKIPS_TOTAL, soloGroupSkipResult } from '@/lib/groupSkips';
 
 export const SOLO_BUDGET = STARTING_BUDGET;
 export const SOLO_PICKS = 5;
-export const SOLO_PROTECTED_PASSES = PROTECTED_PASSES_START;
+export const SOLO_GROUP_SKIPS = GROUP_SKIPS_TOTAL;
 
 export interface SoloPick {
   slot_index: number;
@@ -31,7 +31,8 @@ export interface SoloDraftState {
   index: number;
   budget: number;
   picks: SoloPick[];
-  protectedPasses: number;
+  /** Shared skips for discarding unwanted cards without a bid (V3.11). */
+  groupSkipsRemaining: number;
   draftTitle: string | null;
   completed: boolean;
   timedOut: boolean;
@@ -126,7 +127,7 @@ export function startSoloDraft(
     index: 0,
     budget: SOLO_BUDGET,
     picks: [],
-    protectedPasses: SOLO_PROTECTED_PASSES,
+    groupSkipsRemaining: SOLO_GROUP_SKIPS,
     draftTitle: null,
     completed: false,
     timedOut: false,
@@ -203,16 +204,12 @@ export function soloSkip(state: SoloDraftState): SoloDraftState {
   const check = soloCanSkip(state);
   if (!check.ok || state.completed) return state;
   const card = soloCurrentCard(state);
-  const skip = soloSkipResult(state.protectedPasses ?? SOLO_PROTECTED_PASSES, {
-    name: card?.name,
-    price: card?.price,
-  });
+  const skip = soloGroupSkipResult(state.groupSkipsRemaining ?? SOLO_GROUP_SKIPS);
 
-  // Protected discard: advance without taking the card.
   if (skip.action === 'discard') {
     const next: SoloDraftState = {
       ...state,
-      protectedPasses: skip.nextPasses,
+      groupSkipsRemaining: skip.nextSkips,
       index: state.index + 1,
     };
     if (next.index >= next.deck.length && next.picks.length < SOLO_PICKS) {
@@ -236,7 +233,7 @@ export function soloSkip(state: SoloDraftState): SoloDraftState {
   const forced: SoloDraftState = {
     ...state,
     picks: [...state.picks, pick],
-    protectedPasses: 0,
+    groupSkipsRemaining: skip.nextSkips,
     index: state.index + 1,
   };
   if (forced.index >= forced.deck.length && forced.picks.length < SOLO_PICKS) {

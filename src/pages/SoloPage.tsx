@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Home, Loader2, RotateCcw, Share2, Shuffle, SkipForward, Dices } from 'lucide-react';
-import { PassShields } from '@/components/game/PassShields';
-import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
+import { GroupSkipsCounter } from '@/components/game/GroupSkipsCounter';
 import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery, type CategoryDef } from '@/data/categories';
 import { DraftCard } from '@/components/game/DraftCard';
 import { CountdownBar } from '@/components/game/CountdownBar';
@@ -34,7 +33,7 @@ import {
   startSoloDraft,
   type SoloDraftState,
   SOLO_BUDGET,
-  SOLO_PROTECTED_PASSES,
+  SOLO_GROUP_SKIPS,
 } from '@/lib/soloDraft';
 import { fetchCategoryImageMap } from '@/lib/catalogImages';
 import { fetchCategoryPlayableDeck } from '@/lib/catalogPlayableApi';
@@ -444,7 +443,10 @@ export function SoloPage() {
             <div className="rounded-2xl border border-lime-400/30 bg-lime-400/10 px-3 py-2 text-right">
               <p className="text-[10px] uppercase text-white/50">Budget</p>
               <p className="font-display text-2xl text-lime-300">${draft.budget}</p>
-              <PassShields remaining={draft.protectedPasses ?? SOLO_PROTECTED_PASSES} />
+              <GroupSkipsCounter
+                remaining={draft.groupSkipsRemaining ?? SOLO_GROUP_SKIPS}
+                compact
+              />
               <p className="text-[10px] text-white/40">{draft.picks.length}/5</p>
             </div>
           </div>
@@ -532,8 +534,7 @@ export function SoloPage() {
                   disabled={!skipCheck.ok}
                   onClick={runSkip}
                 >
-                  <SkipForward className="h-4 w-4" /> PASS (
-                  {draft.protectedPasses ?? SOLO_PROTECTED_PASSES}/{PROTECTED_PASSES_START})
+                  <SkipForward className="h-4 w-4" /> Skip card
                 </button>
                 <button
                   type="button"
@@ -544,9 +545,9 @@ export function SoloPage() {
                   <Check className="h-4 w-4" /> Buy
                 </button>
               </div>
-              {(draft.protectedPasses ?? SOLO_PROTECTED_PASSES) <= 0 && card && (
+              {(draft.groupSkipsRemaining ?? SOLO_GROUP_SKIPS) <= 0 && card && (
                 <p className="text-center text-xs text-[#FBBF24]">
-                  No protection remaining. Passing may force this item into your squad for free.
+                  No group skips left — skipping forces this item for free.
                 </p>
               )}
               {!buyCheck.ok && buyCheck.reason && card && (

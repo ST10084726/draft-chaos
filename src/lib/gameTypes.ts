@@ -70,6 +70,8 @@ export interface GameRound {
   reveal_ends_at: string | null;
   scoring_applied?: boolean;
   result_payload?: ResultPayload;
+  group_skips_remaining?: number;
+  group_skips_total?: number;
 }
 
 export interface ResultPayload {

@@ -4,8 +4,6 @@ export type AuctionLiveStatus =
   | 'ready'
   | 'leading'
   | 'outbid'
-  | 'passed_protected'
-  | 'passed_unprotected'
   | 'auto_passed'
   | 'squad_full'
   | 'disconnected'
@@ -16,8 +14,6 @@ const LABELS: Record<string, string> = {
   ready: 'Ready to bid',
   leading: 'Leading',
   outbid: 'Outbid',
-  passed_protected: 'Passed (shield used)',
-  passed_unprotected: 'Passed',
   passed: 'Passed',
   auto_passed: 'Cannot afford',
   cannot_afford: 'Cannot afford',
@@ -28,19 +24,19 @@ const LABELS: Record<string, string> = {
 export function normalizeAuctionStatus(raw: string | undefined | null): string {
   if (!raw) return 'ready';
   if (raw === 'cannot_afford') return 'auto_passed';
-  if (raw === 'passed') return 'passed_unprotected';
+  if (raw === 'passed') return 'passed';
   return raw;
 }
 
 export function resolveAuctionStatus(
   player: Pick<
     AuctionPlayerStrip,
-    'auction_status' | 'has_passed' | 'pass_used_protection' | 'has_bid_this_auction' | 'is_leading'
+    'auction_status' | 'has_passed' | 'has_bid_this_auction' | 'is_leading'
   >,
 ): string {
   let status = normalizeAuctionStatus(player.auction_status);
   if (player.has_passed) {
-    status = player.pass_used_protection ? 'passed_protected' : 'passed_unprotected';
+    status = 'passed';
   } else if (player.has_bid_this_auction && !player.is_leading && status === 'ready') {
     status = 'outbid';
   }
@@ -66,8 +62,6 @@ export function auctionStatusTone(status: string | undefined | null): string {
       return 'text-[#B9F52C] border-[#B9F52C]/40 bg-[#B9F52C]/10';
     case 'outbid':
       return 'text-[#FB7185] border-[#FB7185]/35 bg-[#FB7185]/10';
-    case 'passed_protected':
-    case 'passed_unprotected':
     case 'passed':
       return 'text-[#A1A1AA] border-[#303238] bg-[#22242A]/60';
     case 'auto_passed':

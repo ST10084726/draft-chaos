@@ -1,8 +1,6 @@
 import { ItemImage } from '@/components/ItemImage';
-import { PassShields } from '@/components/game/PassShields';
 import { auctionStatusTone, labelForPlayer, statusForPlayer } from '@/lib/auctionStatus';
 import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
-import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import type { AuctionPlayerStrip, AuctionView } from '@/lib/gameTypes';
 import type { SquadView } from '@/components/game/ArenaSquadPanel';
 
@@ -54,10 +52,6 @@ export function ArenaCompactOpponentCard({
           {statusLabel}
         </span>
       </div>
-      <PassShields
-        remaining={player.protected_passes ?? squad?.protected_passes ?? PROTECTED_PASSES_START}
-        compact
-      />
       <div className="mt-2 grid grid-cols-5 gap-0.5">
         {slots.map((pick, i) => (
           <div

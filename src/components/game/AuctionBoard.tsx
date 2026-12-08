@@ -8,8 +8,9 @@ import {
 } from '@/components/game/ArenaSquadPanel';
 import { ArenaCompactOpponentCard } from '@/components/game/ArenaCompactOpponentCard';
 import { ArenaOpponentBudgetChip } from '@/components/game/ArenaOpponentBudgetChip';
-import { PassShields } from '@/components/game/PassShields';
+import { GroupSkipsCounter } from '@/components/game/GroupSkipsCounter';
 import { formatAcquisitionPrice } from '@/lib/acquisitionPrice';
+import { GROUP_SKIPS_TOTAL } from '@/lib/groupSkips';
 import { BidAmountSelector } from '@/components/game/BidAmountSelector';
 import { CountdownRing } from '@/components/game/CountdownRing';
 import { desktopArenaLayout, opponentPanelGridClass, type MobileArenaTab } from '@/lib/arenaLayout';
@@ -17,7 +18,6 @@ import { nextBidAmount } from '@/lib/auctionFeasibility';
 import { pruneExpired } from '@/lib/notificationManager';
 import { useAuctionState } from '@/hooks/useAuctionState';
 import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
-import { PROTECTED_PASSES_START } from '@/lib/protectedPasses';
 import { mapRoomError } from '@/lib/gameTypes';
 import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gameTypes';
 import { useGameNotifications } from '@/hooks/useGameNotifications';
@@ -307,14 +307,13 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const durationSec = Number(room.settings?.auction_seconds) > 0
     ? Number(room.settings?.auction_seconds)
     : AUCTION_DURATION_SECONDS;
-  const myPasses = meState?.protected_passes ?? meSquad?.protected_passes ?? PROTECTED_PASSES_START;
-  const passLabel =
-    myPasses > 0 ? `Pass (${myPasses} shield${myPasses === 1 ? '' : 's'})` : 'Pass (no protection)';
+  const groupSkipsRemaining = state.round?.group_skips_remaining ?? GROUP_SKIPS_TOTAL;
+  const passLabel = 'Pass';
   const expandedSquad = squads.find((s) => s.room_player_id === expandedSquadId) ?? null;
   const minNext =
     auction.min_next_bid ??
     auction.next_bid ??
-    nextBidAmount(auction.starting_price ?? 0, auction.current_bid);
+    nextBidAmount(auction.starting_price ?? 1, auction.current_bid);
   const waitingFirst = waitingFirstBid || (auction.waiting_for_first_bid ?? auction.current_bid == null);
   const showLeader = auction.current_bid != null && auction.highest_bidder_id != null;
 
@@ -387,15 +386,6 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           </div>
         </div>
       )}
-      {!meState?.is_leading &&
-        !meState?.is_spectator &&
-        !meSquad?.squad_locked &&
-        !meState?.has_passed &&
-        myPasses <= 0 && (
-          <p className="mt-2 text-center text-xs text-[#FBBF24]">
-            No protection remaining. You may receive this item for free.
-          </p>
-        )}
       {blocked &&
         !meState?.is_leading &&
         !meState?.is_spectator &&
@@ -424,6 +414,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           <p className="mt-1 text-[11px] tabular-nums text-[#A1A1AA]">
             {filledSlots}/{totalSlots} picks completed
           </p>
+          <div className="mt-2 hidden lg:block">
+            <GroupSkipsCounter remaining={groupSkipsRemaining} />
+          </div>
         </div>
         <div className="relative flex items-center gap-2">
           {auction.status === 'open' && (
@@ -532,6 +525,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           >
             <span className="line-clamp-2">{item?.name ?? '—'}</span>
           </h2>
+          <div className="mb-2 lg:hidden">
+            <GroupSkipsCounter remaining={groupSkipsRemaining} compact />
+          </div>
           <div className="flex flex-wrap items-end justify-center gap-5 lg:justify-start">
             <div>
               <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">
@@ -713,11 +709,8 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
                   ),
                 )}
               </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <p className="text-[10px] tabular-nums text-[#A1A1AA]">
-                  Squad {meSquad.squad_locked ? 'locked' : `${meSquad.picks_count}/5`}
-                </p>
-                <PassShields remaining={myPasses} compact />
+              <div className="mt-1.5">
+                <GroupSkipsCounter remaining={groupSkipsRemaining} compact />
               </div>
             </>
           )}
