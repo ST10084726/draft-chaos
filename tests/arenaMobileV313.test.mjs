@@ -6,7 +6,9 @@ test('mobile arena uses single chrome and docked bid panel', () => {
   const board = readFileSync('src/components/game/AuctionBoard.tsx', 'utf8');
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(board, /arena-mobile-bid-dock/);
-  assert.match(board, /100dvh/);
+  assert.match(board, /grid-rows-\[auto_1fr_auto_auto\]/);
+  const css = readFileSync('src/index.css', 'utf8');
+  assert.match(css, /html\.arena-mobile-chrome/);
   assert.match(board, /ArenaPersonalSquadStrip/);
   assert.match(board, /arena-mobile-item-name/);
   assert.match(app, /subscribeMobileArenaChrome/);

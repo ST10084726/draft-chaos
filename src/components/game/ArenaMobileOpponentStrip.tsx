@@ -13,18 +13,15 @@ export function ArenaMobileOpponentStrip({ opponents, auction, onOpenPlayer }: P
 
   return (
     <div
-      className={
+      className={`shrink-0 ${
         scrollable
-          ? 'flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-          : 'flex flex-wrap gap-2'
-      }
+          ? 'flex max-h-[2.25rem] gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+          : 'grid grid-cols-1 gap-1'
+      }`}
       data-testid="arena-mobile-opponent-strip"
     >
       {opponents.map((p) => (
-        <div
-          key={p.room_player_id}
-          className={scrollable ? 'shrink-0' : 'min-w-[calc(50%-0.25rem)] flex-1 sm:min-w-[calc(33.333%-0.35rem)]'}
-        >
+        <div key={p.room_player_id} className={scrollable ? 'w-[min(88vw,16rem)] shrink-0' : 'w-full'}>
           <ArenaOpponentBudgetChip
             player={p}
             auction={auction}

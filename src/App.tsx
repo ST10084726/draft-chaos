@@ -31,7 +31,9 @@ function App() {
         </div>
       )}
       {!inRoom && !isDevAudit && !isImageAdmin && <MessageTicker />}
-      <main className="flex-1">
+      <main
+        className={`flex-1 ${hideGlobalNavMobileArena ? 'max-lg:min-h-0 max-lg:overflow-hidden' : ''}`}
+      >
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/how-to-play" element={<HowToPlayPage />} />

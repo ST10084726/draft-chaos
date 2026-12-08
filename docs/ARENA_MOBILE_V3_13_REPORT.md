@@ -41,7 +41,20 @@ Not captured in CI — verify manually at 320×568 … 430×932 in Safari/Chrome
 
 **Not deployed** (per request).
 
+## V3.13.1 viewport refinement (not deployed)
+
+### Root cause: black gap below bottom nav
+
+The mobile shell used `h-[100dvh]` **inside** `App` → `main.flex-1` → `LobbyPage` with `min-h-screen`, while the **document** could still scroll (`html/body` not locked). Scrolling the page moved past the 100dvh shell into empty `flex-1` space — appearing as a large black area under the tab bar. The auction tab also used `overflow-y-auto` on the whole middle column, encouraging page-level scroll instead of shrinking the item image.
+
+### Fix
+
+- `html.arena-mobile-chrome` CSS locks `html`, `body`, `#root`, and `main` to a single flex column with `overflow: hidden`.
+- Mobile arena uses `flex-1` + `grid-rows-[auto_1fr_auto_auto]` (header | content | bid | nav) — **no nested `100dvh`**.
+- Auction tab: `min-h-0` flex column; image area `flex-1`; price row fixed above bid dock; squads tab alone scrolls.
+- Compact header timer (`CountdownRing` `size="compact"`), 40–48px squad slots, single-line opponent chips.
+
 ## Outstanding
 
-- Visual polish pass on squads tab (secondary view).
-- Optional Playwright viewport snapshots for regression.
+- Capture before/after auction screenshots in a live room (local dev at :5180 verified app boot; auction needs multiplayer session).
+- Optional Playwright `document.documentElement.scrollHeight === innerHeight` assert when `arena-mobile-chrome` is active.

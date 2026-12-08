@@ -359,7 +359,9 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         </div>
       ) : (
         <div
-          className={`space-y-2 ${outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''}`}
+          className={`${opts?.compact ? 'space-y-1.5' : 'space-y-2'} ${
+            outbidPulse ? 'animate-shake motion-reduce:animate-none' : ''
+          }`}
         >
           {meState?.cannot_afford_next_bid ? (
             <p className="text-center text-xs text-[#FB7185]">
@@ -585,7 +587,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     <div
       data-testid="arena-board"
       data-player-count={squads.length}
-      className="arena-scrollbar mx-auto w-full max-w-[90rem] bg-[#0C0D10] max-lg:px-0 lg:px-3 lg:pb-3"
+      className="arena-scrollbar mx-auto flex w-full max-w-[90rem] flex-col bg-[#0C0D10] max-lg:min-h-0 max-lg:flex-1 lg:px-3 lg:pb-3"
     >
       {/* Desktop arena (≥1024px) — You | Auction | Opponents */}
       <div className="hidden lg:block" data-testid="arena-desktop" data-arena-layout={desktopLayout}>
@@ -629,36 +631,36 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         </div>
       </div>
 
-      {/* Mobile-first auction shell (<1024px) */}
+      {/* Mobile auction: grid fills parent — no nested 100dvh (fixes body scroll / black gap) */}
       <div
-        className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden lg:hidden"
+        className="grid min-h-0 flex-1 grid-rows-[auto_1fr_auto_auto] overflow-hidden lg:hidden"
         data-testid="arena-mobile"
       >
         <header
-          className="shrink-0 border-b border-[#303238]/70 bg-[#0C0D10] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]"
+          className="shrink-0 border-b border-[#303238]/60 bg-[#0C0D10] px-2.5 pb-1.5 pt-[max(0.35rem,env(safe-area-inset-top))]"
           data-testid="arena-mobile-header"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B9F52C] text-[#0C0D10]">
-                <Zap className="h-4 w-4" />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B9F52C] text-[#0C0D10]">
+                <Zap className="h-3.5 w-3.5" />
               </span>
-              <span className="font-display text-sm uppercase tracking-tight text-[#F5F5F5]">
+              <span className="truncate font-display text-xs uppercase tracking-tight text-[#F5F5F5]">
                 Draft<span className="text-[#B9F52C]">Chaos</span>
               </span>
             </div>
-            <div className="relative flex items-center gap-1">
-              <MuteButton className="!min-h-[44px] !min-w-[44px] !border-[#303238] !bg-transparent !px-2.5 !py-2" />
+            <div className="relative flex shrink-0 items-center gap-0.5">
+              <MuteButton className="!min-h-[44px] !min-w-[44px] !border-[#303238] !bg-transparent !px-2 !py-2" />
               <button
                 type="button"
-                className="touch-target rounded-xl border border-[#303238] p-2 text-[#A1A1AA] hover:text-[#F5F5F5]"
+                className="touch-target rounded-lg border border-[#303238] p-2 text-[#A1A1AA]"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Arena menu"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
               {menuOpen ? (
-                <div className="absolute right-0 top-12 z-40 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
+                <div className="absolute right-0 top-11 z-40 min-w-[10rem] rounded-xl border border-[#303238] bg-[#0C0D10] p-1 shadow-xl">
                   <button
                     type="button"
                     className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#FB7185] hover:bg-[#22242A]"
@@ -672,144 +674,157 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             </div>
           </div>
 
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs text-[#A1A1AA]">
-                {state.category?.emoji} {state.category?.name} · Pick {auction.sequence_index}
-              </p>
-              <p className="text-[10px] tabular-nums text-[#A1A1AA]/80">
-                {filledSlots}/{totalSlots} picks · Live auction
-              </p>
-            </div>
+          <div className="mt-1 flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-[11px] leading-tight text-[#A1A1AA]">
+              {state.category?.emoji} {state.category?.name} · #{auction.sequence_index} · {filledSlots}/
+              {totalSlots} picks
+            </p>
             {auction.status === 'open' ? (
-              <CountdownRing endsAt={auction.ends_at} clockOffsetMs={clockOffsetMs} durationSec={durationSec} />
+              <CountdownRing
+                endsAt={auction.ends_at}
+                clockOffsetMs={clockOffsetMs}
+                durationSec={durationSec}
+                size="compact"
+              />
             ) : null}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#A1A1AA]">Budget</p>
-              <p className="font-display text-xl tabular-nums leading-none text-[#B9F52C]">
-                ${meSquad?.budget_remaining ?? meState?.budget_remaining ?? '—'}
-              </p>
-            </div>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="font-display text-lg tabular-nums leading-none text-[#B9F52C]">
+              ${meSquad?.budget_remaining ?? meState?.budget_remaining ?? '—'}
+              <span className="ml-1.5 font-body text-[9px] font-semibold uppercase tracking-wide text-[#A1A1AA]">
+                left
+              </span>
+            </p>
             <GroupSkipsCounter remaining={groupSkipsRemaining} compact />
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 pt-2">
-          {meSquad ? (
-            <ArenaPersonalSquadStrip
-              squad={meSquad}
-              categorySlug={categorySlug}
-              highlightPickId={highlightPickId}
-            />
-          ) : null}
-
+        <div
+          className={`min-h-0 px-2 pt-1.5 ${
+            mobileTab === 'auction' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'
+          }`}
+        >
           {friendly ? (
-            <div className="mt-2 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 p-3">
-              <p className="font-display text-xs uppercase text-[#FB7185]">{friendly.title}</p>
-              <p className="mt-1 text-sm text-[#A1A1AA]">{friendly.hint}</p>
+            <div className="mb-1 shrink-0 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2 py-1.5">
+              <p className="font-display text-[10px] uppercase text-[#FB7185]">{friendly.title}</p>
             </div>
           ) : null}
 
           {statusFlash ? (
-            <div
-              className="mt-2 rounded-lg bg-[#22242A]/80 px-3 py-1.5 text-center"
+            <p
+              className={`mb-1 shrink-0 truncate text-center font-display text-[9px] uppercase tracking-wide ${
+                statusFlash.type === 'item_skipped'
+                  ? 'text-[#FBBF24]'
+                  : statusFlash.type === 'bid_accepted'
+                    ? 'text-[#FB7185]'
+                    : 'text-[#B9F52C]'
+              }`}
               aria-live="assertive"
               data-testid="arena-status-flash"
             >
-              <p
-                className={`font-display text-[10px] uppercase tracking-wide ${
-                  statusFlash.type === 'item_skipped'
-                    ? 'text-[#FBBF24]'
-                    : statusFlash.type === 'bid_accepted'
-                      ? 'text-[#FB7185]'
-                      : 'text-[#B9F52C]'
-                }`}
-              >
-                {statusFlash.message}
-              </p>
-            </div>
+              {statusFlash.message}
+            </p>
           ) : null}
 
           {mobileTab === 'auction' ? (
-            <div className="mt-3 space-y-3" data-testid="arena-mobile-auction">
+            <div
+              className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden"
+              data-testid="arena-mobile-auction"
+            >
+              {meSquad ? (
+                <ArenaPersonalSquadStrip
+                  squad={meSquad}
+                  categorySlug={categorySlug}
+                  highlightPickId={highlightPickId}
+                />
+              ) : null}
+
               <ArenaMobileOpponentStrip
                 opponents={opponents}
                 auction={auction}
                 onOpenPlayer={setExpandedSquadId}
               />
 
-              <h2
-                key={`mobile-name-${itemEnterKey}`}
-                className="break-words font-display text-lg uppercase leading-snug text-[#F5F5F5]"
-                data-testid="arena-mobile-item-name"
-              >
-                {item?.name ?? '—'}
-              </h2>
+              <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-[#17191E]/35 p-2">
+                <h2
+                  key={`mobile-name-${itemEnterKey}`}
+                  className="shrink-0 px-1 text-center font-display text-base uppercase leading-snug text-[#F5F5F5] max-[400px]:text-sm"
+                  data-testid="arena-mobile-item-name"
+                >
+                  {item?.name ?? '—'}
+                </h2>
 
-              <div
-                key={`mobile-img-${itemEnterKey}`}
-                className="relative flex min-h-[7.5rem] max-h-[min(30dvh,14rem)] items-center justify-center"
-                data-testid="arena-mobile-item-image"
-              >
-                {item ? (
-                  <ItemImage
-                    itemId={item.id}
-                    name={item.name}
-                    imageUrl={item.image_url}
-                    categorySlug={categorySlug}
-                    size="portrait"
-                    priority
-                    rounded="2xl"
-                    className="mx-auto !h-full !max-h-[min(30dvh,14rem)] !w-auto !max-w-[min(72vw,11rem)] object-contain"
-                  />
-                ) : (
-                  <div className="flex h-32 w-24 items-center justify-center rounded-2xl border border-dashed border-[#303238] text-[#A1A1AA]">
-                    …
-                  </div>
-                )}
-                {soldFlash ? (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <span className="rounded-xl bg-[#0C0D10]/80 px-4 py-2 font-display text-xl uppercase tracking-wide text-[#B9F52C]">
-                      {state?.last_resolution === 'forced' || state?.last_outcome?.kind === 'forced'
-                        ? 'FREE PICK'
-                        : 'SOLD'}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#A1A1AA]">
-                    {waitingFirst ? 'Starting bid' : 'Current bid'}
-                  </p>
-                  <p
-                    className={`font-display text-3xl tabular-nums text-[#B9F52C] transition-transform duration-200 motion-reduce:transition-none ${
-                      pricePulse ? 'scale-105' : 'scale-100'
-                    }`}
-                  >
-                    ${livePrice}
-                  </p>
+                <div
+                  key={`mobile-img-${itemEnterKey}`}
+                  className="relative flex min-h-0 flex-1 items-center justify-center py-1"
+                  data-testid="arena-mobile-item-image"
+                >
+                  {item ? (
+                    <ItemImage
+                      itemId={item.id}
+                      name={item.name}
+                      imageUrl={item.image_url}
+                      categorySlug={categorySlug}
+                      size="portrait"
+                      priority
+                      rounded="2xl"
+                      className="mx-auto !h-full !max-h-full !w-auto !max-w-[min(68vw,10.5rem)] object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-20 items-center justify-center rounded-xl border border-dashed border-[#303238] text-[#A1A1AA]">
+                      …
+                    </div>
+                  )}
+                  {soldFlash ? (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="rounded-lg bg-[#0C0D10]/85 px-3 py-1.5 font-display text-lg uppercase text-[#B9F52C]">
+                        {state?.last_resolution === 'forced' || state?.last_outcome?.kind === 'forced'
+                          ? 'FREE PICK'
+                          : 'SOLD'}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
-                {showLeader ? (
-                  <div className="min-w-0 text-right">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#A1A1AA]">In the lead</p>
+
+                <div
+                  className="flex shrink-0 items-center justify-between gap-2 border-t border-[#303238]/50 pt-1.5"
+                  data-testid="arena-mobile-price-row"
+                >
+                  <div>
+                    <p className="text-[9px] font-semibold uppercase tracking-wide text-[#A1A1AA]">
+                      {waitingFirst ? 'Start' : 'Bid'}
+                    </p>
                     <p
-                      className={`truncate text-sm font-semibold text-[#F5F5F5] ${
-                        meState?.is_leading ? 'text-[#B9F52C]' : ''
+                      className={`font-display text-2xl tabular-nums leading-none text-[#B9F52C] transition-transform duration-200 motion-reduce:transition-none ${
+                        pricePulse ? 'scale-105' : ''
                       }`}
                     >
-                      {`${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name ?? ''}`.trim()}
+                      ${livePrice}
                     </p>
                   </div>
-                ) : null}
-              </div>
+                  {showLeader ? (
+                    <p className="min-w-0 max-w-[55%] truncate text-right text-[11px] font-semibold text-[#F5F5F5]">
+                      <span className="text-[9px] font-semibold uppercase text-[#A1A1AA]">Lead </span>
+                      <span className={meState?.is_leading ? 'text-[#B9F52C]' : ''}>
+                        {`${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name ?? ''}`.trim()}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-[10px] uppercase text-[#A1A1AA]">Open floor</p>
+                  )}
+                </div>
+              </section>
             </div>
           ) : (
-            <div className="mt-3 space-y-3" data-testid="arena-mobile-squads">
+            <div className="space-y-3 pb-2" data-testid="arena-mobile-squads">
+              {meSquad ? (
+                <ArenaPersonalSquadStrip
+                  squad={meSquad}
+                  categorySlug={categorySlug}
+                  highlightPickId={highlightPickId}
+                />
+              ) : null}
               {meSquad && renderSquad(meSquad, 'compact')}
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A1A1AA]">Opponents</p>
               <div
@@ -833,19 +848,17 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               </div>
             </div>
           )}
-        </main>
+        </div>
 
         {mobileTab === 'auction' ? (
-          <div
-            className="shrink-0 border-t border-[#303238]/80 bg-[#0C0D10]/98 px-2 py-2 backdrop-blur-sm"
-            data-testid="arena-mobile-bid-dock"
-          >
+          <div className="shrink-0 border-t border-[#303238]/70 bg-[#0C0D10] px-2 py-1.5" data-testid="arena-mobile-bid-dock">
             {renderBidPass('', { compact: true })}
           </div>
         ) : null}
 
         <nav
-          className="flex shrink-0 border-t border-[#303238] bg-[#17191E] pb-[env(safe-area-inset-bottom)]"
+          className="flex shrink-0 border-t border-[#303238] bg-[#17191E]"
+          style={{ paddingBottom: 'max(0px, env(safe-area-inset-bottom))' }}
           data-testid="arena-mobile-nav"
           aria-label="Arena views"
         >
@@ -858,12 +871,12 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             <button
               key={id}
               type="button"
-              className={`flex min-h-[50px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0 text-[9px] font-semibold uppercase tracking-wide ${
                 mobileTab === id ? 'text-[#B9F52C]' : 'text-[#A1A1AA]'
               }`}
               onClick={() => setMobileTab(id)}
             >
-              <Icon className="h-5 w-5" aria-hidden />
+              <Icon className={`h-4 w-4 ${mobileTab === id ? 'text-[#B9F52C]' : ''}`} aria-hidden />
               {label}
             </button>
           ))}

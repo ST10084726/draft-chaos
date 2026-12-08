@@ -2,18 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { AUCTION_DURATION_SECONDS } from '@/lib/auctionConfig';
 import { playSfx } from '@/lib/sfx';
 import { remainingSeconds } from '@/lib/auctionClock';
-const R = 34;
-const C = 2 * Math.PI * R;
+const R_DEFAULT = 34;
+const R_COMPACT = 20;
 
 export function CountdownRing({
   endsAt,
   clockOffsetMs = 0,
   durationSec = AUCTION_DURATION_SECONDS,
+  size = 'default',
 }: {
   endsAt: string | null | undefined;
   clockOffsetMs?: number;
   durationSec?: number;
+  size?: 'default' | 'compact';
 }) {
+  const compact = size === 'compact';
+  const R = compact ? R_COMPACT : R_DEFAULT;
+  const C = 2 * Math.PI * R;
   const [remaining, setRemaining] = useState(0);
   const lastSecond = useRef<number | null>(null);
   const offsetRef = useRef(clockOffsetMs);
@@ -51,9 +56,9 @@ export function CountdownRing({
 
   return (
     <div
-      className={`relative flex h-[5.25rem] w-[5.25rem] items-center justify-center ${
-        pulse ? 'animate-pulse motion-reduce:animate-none' : ''
-      }`}
+      className={`relative flex shrink-0 items-center justify-center ${
+        compact ? 'h-11 w-11 sm:h-12 sm:w-12' : 'h-[5.25rem] w-[5.25rem]'
+      } ${pulse ? 'animate-pulse motion-reduce:animate-none' : ''}`}
       role="timer"
       aria-live="polite"
       aria-atomic="true"
@@ -74,7 +79,11 @@ export function CountdownRing({
           className="transition-[stroke-dashoffset,stroke] duration-200 ease-linear motion-reduce:transition-none"
         />
       </svg>
-      <span className={`font-display text-2xl tabular-nums leading-none ${text}`}>{remaining}</span>
+      <span
+        className={`font-display tabular-nums leading-none ${compact ? 'text-base' : 'text-2xl'} ${text}`}
+      >
+        {remaining}
+      </span>
     </div>
   );
 }

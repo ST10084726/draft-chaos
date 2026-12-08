@@ -158,8 +158,10 @@ export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Pr
   const friendly = error ? mapRoomError(error) : null;
   const postDraftReady = postDraft && !postLoading;
 
+  const inLiveAuction = round?.status === 'auctioning' || room.status === 'auctioning';
+
   return (
-    <div className="space-y-4">
+    <div className={inLiveAuction ? 'max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col' : 'space-y-4'}>
       {friendly && (
         <div className="rounded-2xl border border-danger-500/40 bg-danger-500/10 p-4">
           <p className="font-display text-xs uppercase text-danger-400">{friendly.title}</p>
