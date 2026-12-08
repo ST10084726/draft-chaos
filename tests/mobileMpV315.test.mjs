@@ -26,7 +26,8 @@ test('ItemImage uses resolveGameImageUrl and load cache', () => {
   const src = readFileSync('src/components/ItemImage.tsx', 'utf8');
   assert.match(src, /resolveGameImageUrl/);
   assert.match(src, /referrerPolicy/);
-  assert.match(src, /isImageUrlFailed/);
+  assert.match(src, /syncLoadedFromDom/);
+  assert.match(src, /clearImageUrlFailure/);
 });
 
 test('Arena mobile squad shows names and FREE badge', () => {

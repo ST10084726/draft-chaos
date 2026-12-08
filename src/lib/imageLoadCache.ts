@@ -33,3 +33,8 @@ export function isImageUrlFailed(url: string): boolean {
 export function isImageUrlCachedLoaded(url: string): boolean {
   return loadedUrls.has(url.split('?')[0]);
 }
+
+export function clearImageUrlFailure(url: string | null | undefined): void {
+  if (!url) return;
+  failedUrls.delete(url.split('?')[0]);
+}

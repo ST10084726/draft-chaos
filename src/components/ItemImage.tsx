@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fallbackImageDataUri } from '@/lib/images';
 import {
-  isImageUrlFailed,
+  clearImageUrlFailure,
   markImageUrlFailed,
   markImageUrlLoaded,
 } from '@/lib/imageLoadCache';
@@ -18,12 +18,13 @@ interface ItemImageProps {
   categorySlug?: string | null;
   imageVerified?: boolean | null;
   imageReviewStatus?: string | null;
+  imageVersion?: number | null;
   size?: ItemImageSize;
   className?: string;
   imgClassName?: string;
   priority?: boolean;
   rounded?: 'xl' | '2xl' | 'lg' | 'md' | 'none';
-  /** Show name initials under/over image when loading or failed */
+  /** Show initials only when the remote image is unavailable (not while loading). */
   showInitials?: boolean;
 }
 
@@ -45,12 +46,18 @@ const ROUND: Record<NonNullable<ItemImageProps['rounded']>, string> = {
   '2xl': 'rounded-2xl',
 };
 
-const LOAD_TIMEOUT_MS = 14_000;
+const LOAD_TIMEOUT_MS = 22_000;
 
 function itemInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   return (name.trim().slice(0, 2) || '?').toUpperCase();
+}
+
+function withCacheBust(url: string, version: number | null | undefined): string {
+  if (version == null || version <= 0) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}iv=${version}`;
 }
 
 export function ItemImage({
@@ -62,6 +69,7 @@ export function ItemImage({
   categorySlug,
   imageVerified,
   imageReviewStatus,
+  imageVersion,
   size = 'md',
   className = '',
   imgClassName = '',
@@ -70,6 +78,7 @@ export function ItemImage({
   showInitials = true,
 }: ItemImageProps) {
   const reactId = useId();
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const fallback = useMemo(() => fallbackImageDataUri(name, emoji), [name, emoji]);
   const initials = useMemo(() => itemInitials(name), [name]);
 
@@ -84,32 +93,47 @@ export function ItemImage({
       imageReviewStatus,
     });
     if (!url) return null;
-    if (isImageUrlFailed(url)) return null;
-    return url;
-  }, [name, imageUrl, categorySlug, itemId, emoji, imageVerified, imageReviewStatus]);
+    return withCacheBust(url, imageVersion);
+  }, [name, imageUrl, categorySlug, itemId, emoji, imageVerified, imageReviewStatus, imageVersion]);
 
-  const [src, setSrc] = useState<string>(resolvedRemote ?? fallback);
-  const [failed, setFailed] = useState(!resolvedRemote);
-  const [loaded, setLoaded] = useState(() => Boolean(resolvedRemote && src.startsWith('data:')));
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
-  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}|${categorySlug ?? ''}|${imageReviewStatus ?? ''}`;
+  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}|${categorySlug ?? ''}|${imageReviewStatus ?? ''}|${imageVersion ?? ''}`;
+
+  const syncLoadedFromDom = useCallback(() => {
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) {
+      if (resolvedRemote) markImageUrlLoaded(resolvedRemote);
+      setLoaded(true);
+      setFailed(false);
+      return true;
+    }
+    return false;
+  }, [resolvedRemote]);
 
   useEffect(() => {
-    setFailed(!resolvedRemote);
+    setFailed(false);
     setLoaded(false);
-    setSrc(resolvedRemote ?? fallback);
+    if (resolvedRemote) clearImageUrlFailure(resolvedRemote);
     if (!resolvedRemote) return undefined;
+    const id = window.requestAnimationFrame(() => {
+      syncLoadedFromDom();
+    });
     const timer = window.setTimeout(() => {
+      if (syncLoadedFromDom()) return;
       setFailed(true);
-      setLoaded(true);
-      setSrc(fallback);
       markImageUrlFailed(resolvedRemote);
     }, LOAD_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [identity, resolvedRemote, fallback]);
+    return () => {
+      window.cancelAnimationFrame(id);
+      window.clearTimeout(timer);
+    };
+  }, [identity, resolvedRemote, syncLoadedFromDom]);
 
   const showSkeleton = Boolean(resolvedRemote) && !failed && !loaded;
-  const displaySrc = failed || !resolvedRemote ? fallback : src;
+  const showInitialsOverlay = showInitials && (failed || !resolvedRemote);
+  const displaySrc = failed || !resolvedRemote ? fallback : resolvedRemote;
 
   return (
     <div
@@ -120,7 +144,7 @@ export function ItemImage({
       {showSkeleton && (
         <div className={`absolute inset-0 animate-pulse bg-[#22242A] ${ROUND[rounded]}`} aria-hidden />
       )}
-      {showInitials && (showSkeleton || failed || !resolvedRemote) && (
+      {showInitialsOverlay && (
         <div
           className={`pointer-events-none absolute inset-0 z-[1] flex items-center justify-center bg-[#17191E]/80 ${ROUND[rounded]}`}
           aria-hidden
@@ -131,7 +155,8 @@ export function ItemImage({
         </div>
       )}
       <img
-        key={`${reactId}-${identity}-${displaySrc.slice(0, 32)}`}
+        ref={imgRef}
+        key={`${reactId}-${identity}`}
         src={displaySrc}
         alt=""
         role="presentation"
@@ -144,6 +169,7 @@ export function ItemImage({
         onLoad={() => {
           if (resolvedRemote && !failed) markImageUrlLoaded(resolvedRemote);
           setLoaded(true);
+          setFailed(false);
         }}
         onError={() => {
           if (resolvedRemote) {
@@ -155,7 +181,6 @@ export function ItemImage({
           }
           setFailed(true);
           setLoaded(true);
-          setSrc(fallback);
         }}
       />
       {attribution ? <span className="sr-only">Image credit: {attribution}</span> : null}

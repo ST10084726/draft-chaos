@@ -368,6 +368,33 @@ export function lookupRegistry(categorySlug: string, itemName: string): Canonica
  * Does not silently replace a different verified DB URL unless preferRegistry is true.
  * Unsafe group/poster URLs are treated as missing so registry fills or neutral fallbacks apply.
  */
+function isRejectedReviewStatus(status: string | null | undefined): boolean {
+  return status === 'rejected' || status === 'excluded';
+}
+
+/** Whether category_items.image_url may be shown in gameplay (legacy + approval rules). */
+export function canUseCategoryItemImageUrl(options: {
+  imageUrl?: string | null;
+  imageVerified?: boolean | null;
+  imageReviewStatus?: string | null;
+  imageApproved?: boolean;
+}): boolean {
+  const raw = options.imageUrl?.trim() || null;
+  if (!raw || isUnsafeCatalogImageUrl(raw)) return false;
+  if (isRejectedReviewStatus(options.imageReviewStatus ?? null)) return false;
+  if (
+    options.imageApproved === true ||
+    options.imageVerified === true ||
+    options.imageReviewStatus === 'approved'
+  ) {
+    return true;
+  }
+  if (/\/storage\/v1\/object\/(?:public|sign)\//i.test(raw)) return true;
+  // Gameplay payloads before V3.15 often omitted review metadata but still carried approved URLs.
+  if (options.imageReviewStatus == null && options.imageVerified == null) return true;
+  return false;
+}
+
 export function resolveCatalogImage(options: {
   categorySlug?: string | null;
   name: string;
@@ -379,22 +406,25 @@ export function resolveCatalogImage(options: {
   imageReviewStatus?: string | null;
 }): string | null {
   const raw = options.imageUrl?.trim() || null;
-  const dbApproved =
-    options.imageApproved === true ||
-    options.imageVerified === true ||
-    options.imageReviewStatus === 'approved';
-  const hostedCatalog =
-    Boolean(raw && /\/storage\/v1\/object\/(?:public|sign)\//i.test(raw));
   const db = raw && !isUnsafeCatalogImageUrl(raw) ? raw : null;
-
-  if ((dbApproved || hostedCatalog) && db) {
-    return db;
-  }
 
   const entry = options.categorySlug
     ? lookupRegistry(options.categorySlug, options.name)
     : lookupRegistry('', options.name);
+
+  if (
+    db &&
+    canUseCategoryItemImageUrl({
+      imageUrl: raw,
+      imageVerified: options.imageVerified,
+      imageReviewStatus: options.imageReviewStatus,
+      imageApproved: options.imageApproved,
+    })
+  ) {
+    return db;
+  }
+
   if (options.preferRegistry && entry?.imageUrl) return entry.imageUrl;
   if (!db && entry?.imageUrl) return entry.imageUrl;
-  return db;
+  return null;
 }

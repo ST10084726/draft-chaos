@@ -16,6 +16,8 @@ const MAX_FAILURES = 80;
 
 /** Canonical URL for gameplay, recap export, and share assets (registry overrides unsafe/missing DB URLs). */
 export function resolveGameImageUrl(input: GameImageInput): string | null {
+  const approved =
+    input.imageReviewStatus === 'approved' || input.imageVerified === true;
   const url = resolveCatalogImage({
     categorySlug: input.categorySlug,
     name: input.name,
@@ -23,7 +25,7 @@ export function resolveGameImageUrl(input: GameImageInput): string | null {
     preferRegistry: true,
     imageVerified: input.imageVerified,
     imageReviewStatus: input.imageReviewStatus,
-    imageApproved: input.imageReviewStatus === 'approved' || input.imageVerified === true,
+    imageApproved: approved,
   });
   return url?.trim() ? url.trim() : null;
 }
