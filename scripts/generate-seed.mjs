@@ -26,10 +26,8 @@ function blurb(name, categoryName) {
   return `${name} — a draft-board staple from the ${categoryName} pool.`;
 }
 
-const [{ CATEGORY_LIBRARY, DEFAULT_MEMES, ITEM_FAMILIES }, pricing] = await Promise.all([
-  loadTsModule('src/data/categories.ts'),
-  loadTsModule('src/lib/pricing.ts'),
-]);
+const [{ CATEGORY_LIBRARY, DEFAULT_MEMES, ITEM_FAMILIES, DEACTIVATED_CATEGORY_SLUG_SET }, pricing] =
+  await Promise.all([loadTsModule('src/data/categories.ts'), loadTsModule('src/lib/pricing.ts')]);
 
 const { assignBalancedPrices, priceTagFor, cheapestFiveSum } = pricing;
 
@@ -75,8 +73,9 @@ CATEGORY_LIBRARY.forEach((cat, index) => {
   });
 
   sql += `-- ${cat.name}\n`;
-  sql += `INSERT INTO categories (slug, name, description, objective, emoji, group_name, accent, memes, sort_order)
-VALUES ('${esc(cat.slug)}', '${esc(cat.name)}', '${esc(cat.description)}', '${esc(cat.objective)}', '${esc(cat.emoji)}', '${esc(cat.group)}', '${esc(cat.accent)}', '${esc(JSON.stringify(cat.memes ?? DEFAULT_MEMES))}'::jsonb, ${index})
+  const isActive = DEACTIVATED_CATEGORY_SLUG_SET.has(cat.slug) ? 'false' : 'true';
+  sql += `INSERT INTO categories (slug, name, description, objective, emoji, group_name, accent, memes, sort_order, is_active)
+VALUES ('${esc(cat.slug)}', '${esc(cat.name)}', '${esc(cat.description)}', '${esc(cat.objective)}', '${esc(cat.emoji)}', '${esc(cat.group)}', '${esc(cat.accent)}', '${esc(JSON.stringify(cat.memes ?? DEFAULT_MEMES))}'::jsonb, ${index}, ${isActive})
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
   description = EXCLUDED.description,
@@ -85,7 +84,8 @@ ON CONFLICT (slug) DO UPDATE SET
   group_name = EXCLUDED.group_name,
   accent = EXCLUDED.accent,
   memes = EXCLUDED.memes,
-  sort_order = EXCLUDED.sort_order;\n\n`;
+  sort_order = EXCLUDED.sort_order,
+  is_active = EXCLUDED.is_active;\n\n`;
 
   for (const name of uniqueItems) {
     const price = prices.get(name) ?? 1;

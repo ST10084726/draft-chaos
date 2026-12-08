@@ -152,7 +152,7 @@ export const CATEGORY_LIBRARY: CategoryDef[] = [
     slug: 'male-celebrities',
     name: 'Male Celebrities',
     emoji: '🎬',
-    description: 'A-listers, icons and the internet\'s favourite personalities.',
+    description: 'Mainstream Hollywood actors and chart-topping musicians.',
     objective: 'Build the most iconic celebrity squad.',
     group: 'Celebrities',
     accent: 'grape',
@@ -170,8 +170,12 @@ export const CATEGORY_LIBRARY: CategoryDef[] = [
       'Jacob Elordi', 'Glen Powell', 'Austin Butler', 'Paul Mescal', 'Dev Patel',
       'John Boyega', 'Daniel Kaluuya', 'LaKeith Stanfield', 'Donald Glover', 'Denzel Washington',
       'Will Smith', 'Dwayne Johnson', 'Jason Momoa', 'Jackie Chan', 'Kevin Hart',
-      'Trevor Noah', 'KSI', 'MrBeast', 'IShowSpeed', 'Kai Cenat',
-      'Druski', 'Snoop Dogg', 'Matthew McConaughey', 'Oscar Isaac', 'Diego Luna',
+      'Trevor Noah', 'Snoop Dogg', 'Matthew McConaughey', 'Oscar Isaac', 'Diego Luna',
+      'Theo James', 'Aaron Taylor-Johnson', 'Dylan O\'Brien', 'Robert Pattinson', 'Andrew Garfield',
+      'Zac Efron', 'Johnny Depp', 'Channing Tatum', 'Sebastian Stan', 'Jensen Ackles',
+      'Ian Somerhalder', 'Joseph Morgan', 'Drew Starkey', 'Nicholas Galitzine', 'Zayn Malik',
+      'Harry Styles', 'Justin Bieber', 'Shawn Mendes', 'The Weeknd', 'Jungkook',
+      'Robert Downey Jr.', 'Hugh Jackman', 'Tom Cruise', 'Jamie Dornan', 'Chris Brown',
     ],
   },
   {
@@ -850,6 +854,25 @@ export const CATEGORY_LIBRARY: CategoryDef[] = [
     ],
   },
 ];
+
+/** Hidden from selection, wheel, solo, and random picks — rows stay in DB for history. */
+export const DEACTIVATED_CATEGORY_SLUGS = [
+  'south-african-slang',
+  'south-african-food',
+  'psl-legends',
+  'italian-brainrot',
+  'tiktok-brainrot',
+  'internet-memes',
+] as const;
+
+export const DEACTIVATED_CATEGORY_SLUG_SET = new Set<string>(DEACTIVATED_CATEGORY_SLUGS);
+
+export function isCategoryPlayable(cat: CategoryDef): boolean {
+  return !DEACTIVATED_CATEGORY_SLUG_SET.has(cat.slug);
+}
+
+/** Categories offered in solo, lobby, host pick, nominations, and random. */
+export const PLAYABLE_CATEGORY_LIBRARY = CATEGORY_LIBRARY.filter(isCategoryPlayable);
 
 // Cards that share a family key cannot be drafted together in one lineup.
 // Base forms and transformations must use the same key.

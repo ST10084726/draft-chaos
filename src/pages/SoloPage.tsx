@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { Link } from 'react-router-dom';
 import { Check, Home, Loader2, RotateCcw, Share2, Shuffle, SkipForward, Dices } from 'lucide-react';
 import { GroupSkipsCounter } from '@/components/game/GroupSkipsCounter';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery, type CategoryDef } from '@/data/categories';
+import {
+  CATEGORY_GROUPS,
+  PLAYABLE_CATEGORY_LIBRARY,
+  categoryMatchesQuery,
+  type CategoryDef,
+} from '@/data/categories';
 import { DraftCard } from '@/components/game/DraftCard';
 import { CountdownBar } from '@/components/game/CountdownBar';
 import { MemeToast } from '@/components/game/MemeToast';
@@ -59,7 +64,7 @@ export function SoloPage() {
   const [dragging, setDragging] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
-  const [wheelCats, setWheelCats] = useState<CategoryDef[]>(() => shufflePreview(CATEGORY_LIBRARY));
+  const [wheelCats, setWheelCats] = useState<CategoryDef[]>(() => shufflePreview(PLAYABLE_CATEGORY_LIBRARY));
   const pointerId = useRef<number | null>(null);
   const startX = useRef(0);
   const skipStreak = useRef(0);
@@ -72,7 +77,7 @@ export function SoloPage() {
   const feedback = draft?.completed ? soloFeedbackLine(draft) : '';
 
   const filtered = useMemo(() => {
-    return CATEGORY_LIBRARY.filter((c) => {
+    return PLAYABLE_CATEGORY_LIBRARY.filter((c) => {
       if (group !== 'All' && c.group !== group) return false;
       return categoryMatchesQuery(c, query);
     });
@@ -160,7 +165,7 @@ export function SoloPage() {
     }
     if (prefs.categoryMethod === 'wheel') {
       setSelectedSlug(null);
-      setWheelCats(shufflePreview(CATEGORY_LIBRARY));
+      setWheelCats(shufflePreview(PLAYABLE_CATEGORY_LIBRARY));
       setPhase('wheel');
       return;
     }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Loader2, Search, Sparkles } from 'lucide-react';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
+import { CATEGORY_GROUPS, PLAYABLE_CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
 import type { GameRound, Room } from '@/lib/gameTypes';
 
 interface Props {
@@ -25,7 +25,7 @@ export function HostCategoryStart({ room, isHost, busy, onPick, onWheel }: Props
   const used = new Set(room.used_category_slugs ?? []);
 
   const filtered = useMemo(() => {
-    return CATEGORY_LIBRARY.filter((c) => {
+    return PLAYABLE_CATEGORY_LIBRARY.filter((c) => {
       if (group !== 'All' && c.group !== group) return false;
       return categoryMatchesQuery(c, query);
     });

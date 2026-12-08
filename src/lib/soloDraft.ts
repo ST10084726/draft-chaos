@@ -1,5 +1,5 @@
 import type { CategoryDef } from '@/data/categories';
-import { CATEGORY_LIBRARY } from '@/data/categories';
+import { CATEGORY_LIBRARY, PLAYABLE_CATEGORY_LIBRARY, isCategoryPlayable } from '@/data/categories';
 import { assignBalancedPrices, priceTagFor } from '@/lib/pricing';
 import {
   autoFillPicks,
@@ -112,15 +112,19 @@ export function categoryBySlug(slug: string): CategoryDef | undefined {
 }
 
 export function randomCategory(exclude?: string): CategoryDef {
-  const pool = exclude ? CATEGORY_LIBRARY.filter((c) => c.slug !== exclude) : CATEGORY_LIBRARY;
-  return pool[Math.floor(Math.random() * pool.length)] ?? CATEGORY_LIBRARY[0];
+  const base = PLAYABLE_CATEGORY_LIBRARY;
+  const pool = exclude ? base.filter((c) => c.slug !== exclude) : base;
+  return pool[Math.floor(Math.random() * pool.length)] ?? base[0]!;
 }
 
 export function startSoloDraft(
   categorySlug: string,
   imageMap?: Map<string, string | null>,
 ): SoloDraftState {
-  const cat = categoryBySlug(categorySlug) ?? CATEGORY_LIBRARY[0];
+  const cat = categoryBySlug(categorySlug);
+  if (!cat || !isCategoryPlayable(cat)) {
+    throw new Error('CATEGORY_NOT_PLAYABLE');
+  }
   return {
     categorySlug: cat.slug,
     deck: buildSoloDeck(cat, `${cat.slug}-${Date.now()}`, imageMap),
@@ -288,7 +292,7 @@ function maybeComplete(state: SoloDraftState): SoloDraftState {
 
 /** Every category must support five picks within $20 using balanced pricing. */
 export function assertCategoriesPlayable(): { slug: string; min5: number; ok: boolean }[] {
-  return CATEGORY_LIBRARY.map((cat) => {
+  return PLAYABLE_CATEGORY_LIBRARY.map((cat) => {
     const prices = [...assignBalancedPrices(cat.items).values()].sort((a, b) => a - b);
     const min5 = prices.slice(0, 5).reduce((s, p) => s + p, 0);
     return { slug: cat.slug, min5, ok: prices.length >= 5 && min5 <= SOLO_BUDGET };

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CATEGORY_GROUPS, CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
+import { CATEGORY_GROUPS, PLAYABLE_CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
 import type { CategoryNomination, Room, RoomPlayer } from '@/lib/gameTypes';
 import { CountdownBar } from '@/components/game/CountdownBar';
 import { Search } from 'lucide-react';
@@ -60,7 +60,7 @@ export function NominationPhase({
 
   const categories = useMemo(() => {
     const used = new Set(room.used_category_slugs ?? []);
-    return CATEGORY_LIBRARY.filter((c) => {
+    return PLAYABLE_CATEGORY_LIBRARY.filter((c) => {
       if (room.no_repeat_categories !== false && used.has(c.slug)) return false;
       if (group !== 'All' && c.group !== group) return false;
       return categoryMatchesQuery(c, query);
