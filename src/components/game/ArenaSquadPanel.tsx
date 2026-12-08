@@ -55,6 +55,8 @@ function PickSlotsHorizontal({
                   itemId={pick.category_item_id}
                   name={pick.item_name}
                   imageUrl={pick.image_url}
+                  imageVerified={pick.image_verified}
+                  imageReviewStatus={pick.image_review_status}
                   categorySlug={categorySlug}
                   size="sm"
                   rounded="md"
@@ -113,6 +115,8 @@ function PickSlotsVertical({
                   itemId={pick.category_item_id}
                   name={pick.item_name}
                   imageUrl={pick.image_url}
+                  imageVerified={pick.image_verified}
+                  imageReviewStatus={pick.image_review_status}
                   categorySlug={categorySlug}
                   size={dense ? 'sm' : 'md'}
                   rounded="lg"

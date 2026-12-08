@@ -131,6 +131,8 @@ export function DraftVoting({ state, isHost, busy, onVote, onFinalize }: Props) 
                     <ItemImage
                       name={pick.item_name}
                       imageUrl={pick.image_url}
+                      imageVerified={pick.image_verified}
+                      imageReviewStatus={pick.image_review_status}
                       categorySlug={category?.slug}
                       size="sm"
                     />

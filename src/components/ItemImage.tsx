@@ -1,23 +1,30 @@
-import { useEffect, useId, useState } from 'react';
-import { fallbackImageDataUri, resolveItemImage } from '@/lib/images';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { fallbackImageDataUri } from '@/lib/images';
+import {
+  isImageUrlFailed,
+  markImageUrlFailed,
+  markImageUrlLoaded,
+} from '@/lib/imageLoadCache';
 import { recordImageLoadFailure, resolveGameImageUrl } from '@/lib/imageService';
 
 export type ItemImageSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero' | 'portrait';
 
 interface ItemImageProps {
-  /** Stable item id when available — forces remount on item change */
   itemId?: string | null;
   name: string;
   imageUrl?: string | null;
   emoji?: string;
   attribution?: string | null;
-  /** Category slug enables canonical registry overrides for missing/unsafe URLs */
   categorySlug?: string | null;
+  imageVerified?: boolean | null;
+  imageReviewStatus?: string | null;
   size?: ItemImageSize;
   className?: string;
   imgClassName?: string;
   priority?: boolean;
   rounded?: 'xl' | '2xl' | 'lg' | 'md' | 'none';
+  /** Show name initials under/over image when loading or failed */
+  showInitials?: boolean;
 }
 
 const SIZE_CLASS: Record<ItemImageSize, string> = {
@@ -38,6 +45,14 @@ const ROUND: Record<NonNullable<ItemImageProps['rounded']>, string> = {
   '2xl': 'rounded-2xl',
 };
 
+const LOAD_TIMEOUT_MS = 14_000;
+
+function itemInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return (name.trim().slice(0, 2) || '?').toUpperCase();
+}
+
 export function ItemImage({
   itemId,
   name,
@@ -45,57 +60,102 @@ export function ItemImage({
   emoji = '◆',
   attribution,
   categorySlug,
+  imageVerified,
+  imageReviewStatus,
   size = 'md',
   className = '',
   imgClassName = '',
   priority = false,
   rounded = 'xl',
+  showInitials = true,
 }: ItemImageProps) {
   const reactId = useId();
-  const fallback = fallbackImageDataUri(name, emoji);
-  const resolved = resolveItemImage({ name, imageUrl, emoji, categorySlug, preferRegistry: true });
-  const [src, setSrc] = useState(resolved);
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}|${categorySlug ?? ''}`;
+  const fallback = useMemo(() => fallbackImageDataUri(name, emoji), [name, emoji]);
+  const initials = useMemo(() => itemInitials(name), [name]);
+
+  const resolvedRemote = useMemo(() => {
+    const url = resolveGameImageUrl({
+      name,
+      imageUrl,
+      categorySlug,
+      itemId,
+      emoji,
+      imageVerified,
+      imageReviewStatus,
+    });
+    if (!url) return null;
+    if (isImageUrlFailed(url)) return null;
+    return url;
+  }, [name, imageUrl, categorySlug, itemId, emoji, imageVerified, imageReviewStatus]);
+
+  const [src, setSrc] = useState<string>(resolvedRemote ?? fallback);
+  const [failed, setFailed] = useState(!resolvedRemote);
+  const [loaded, setLoaded] = useState(() => Boolean(resolvedRemote && src.startsWith('data:')));
+
+  const identity = `${itemId ?? ''}|${name}|${imageUrl ?? ''}|${categorySlug ?? ''}|${imageReviewStatus ?? ''}`;
 
   useEffect(() => {
-    setFailed(false);
+    setFailed(!resolvedRemote);
     setLoaded(false);
-    setSrc(resolveItemImage({ name, imageUrl, emoji, categorySlug, preferRegistry: true }));
-  }, [identity, name, imageUrl, emoji, categorySlug]);
+    setSrc(resolvedRemote ?? fallback);
+    if (!resolvedRemote) return undefined;
+    const timer = window.setTimeout(() => {
+      setFailed(true);
+      setLoaded(true);
+      setSrc(fallback);
+      markImageUrlFailed(resolvedRemote);
+    }, LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [identity, resolvedRemote, fallback]);
 
-  const showSkeleton = Boolean(imageUrl || categorySlug) && !failed && !loaded && !src.startsWith('data:');
+  const showSkeleton = Boolean(resolvedRemote) && !failed && !loaded;
+  const displaySrc = failed || !resolvedRemote ? fallback : src;
 
   return (
-    <div className={`relative shrink-0 overflow-hidden ${SIZE_CLASS[size]} ${className}`}>
+    <div
+      className={`relative shrink-0 overflow-hidden ${SIZE_CLASS[size]} ${className}`}
+      title={name}
+      aria-label={name}
+    >
       {showSkeleton && (
+        <div className={`absolute inset-0 animate-pulse bg-[#22242A] ${ROUND[rounded]}`} aria-hidden />
+      )}
+      {showInitials && (showSkeleton || failed || !resolvedRemote) && (
         <div
-          className={`absolute inset-0 animate-pulse bg-[#22242A] ${ROUND[rounded]}`}
+          className={`pointer-events-none absolute inset-0 z-[1] flex items-center justify-center bg-[#17191E]/80 ${ROUND[rounded]}`}
           aria-hidden
-        />
+        >
+          <span className="max-w-[90%] truncate px-0.5 text-center text-[0.65rem] font-bold uppercase tracking-wide text-[#E4E4E7]">
+            {initials}
+          </span>
+        </div>
       )}
       <img
-        key={`${reactId}-${identity}`}
-        src={failed ? fallback : src}
-        alt={name}
-        title={name}
+        key={`${reactId}-${identity}-${displaySrc.slice(0, 32)}`}
+        src={displaySrc}
+        alt=""
+        role="presentation"
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
-        className={`h-full w-full border border-[#303238] bg-[#17191E] object-cover object-top ${ROUND[rounded]} ${
+        referrerPolicy="no-referrer"
+        className={`relative z-[2] h-full w-full border border-[#303238] bg-[#17191E] object-cover object-top ${ROUND[rounded]} ${
           showSkeleton ? 'opacity-0' : 'opacity-100'
         } transition-opacity duration-200 ${imgClassName}`}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          if (resolvedRemote && !failed) markImageUrlLoaded(resolvedRemote);
+          setLoaded(true);
+        }}
         onError={() => {
-          if (!failed) {
+          if (resolvedRemote) {
             recordImageLoadFailure(
-              { name, imageUrl, categorySlug, itemId },
-              resolveGameImageUrl({ name, imageUrl, categorySlug, itemId }) ?? src,
+              { name, imageUrl, categorySlug, itemId, imageVerified, imageReviewStatus },
+              resolvedRemote,
             );
-            setFailed(true);
-            setLoaded(true);
-            setSrc(fallback);
+            markImageUrlFailed(resolvedRemote);
           }
+          setFailed(true);
+          setLoaded(true);
+          setSrc(fallback);
         }}
       />
       {attribution ? <span className="sr-only">Image credit: {attribution}</span> : null}

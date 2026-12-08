@@ -92,6 +92,8 @@ export interface DraftLineupPick {
   is_auto_filled: boolean;
   allocation_kind?: string | null;
   image_url?: string | null;
+  image_verified?: boolean | null;
+  image_review_status?: string | null;
   meme_tag?: string | null;
   description?: string | null;
 }
@@ -619,6 +621,8 @@ export interface AuctionItemView {
   price_catalog: number;
   description?: string | null;
   image_url?: string | null;
+  image_verified?: boolean | null;
+  image_review_status?: string | null;
   meme_tag?: string | null;
 }
 
@@ -669,6 +673,8 @@ export interface AuctionSquadPick {
   price_paid: number;
   allocation_kind?: 'purchased' | 'forced' | 'gifted' | null;
   image_url?: string | null;
+  image_verified?: boolean | null;
+  image_review_status?: string | null;
   category_item_id?: string;
 }
 

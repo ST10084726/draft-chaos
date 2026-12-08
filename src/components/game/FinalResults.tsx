@@ -205,6 +205,8 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
                             itemId={pick.category_item_id}
                             name={pick.item_name}
                             imageUrl={pick.image_url}
+                            imageVerified={pick.image_verified}
+                            imageReviewStatus={pick.image_review_status}
                             categorySlug={state.round?.selected_category_slug}
                             size="sm"
                             className="mx-auto"

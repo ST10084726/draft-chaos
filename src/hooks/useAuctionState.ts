@@ -9,6 +9,9 @@ import {
   passAuction,
 } from '@/lib/auctionApi';
 
+const REFRESH_DEBOUNCE_MS = 120;
+const POLL_MS = 5000;
+
 export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [state, setState] = useState<AuctionStatePayload | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -20,6 +23,8 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const bidAuctionIdRef = useRef<string | null>(null);
   const finalizeLock = useRef(false);
   const stateRef = useRef<AuctionStatePayload | null>(null);
+  const refreshTimerRef = useRef<number | undefined>(undefined);
+  const auctionIdRef = useRef<string | null>(null);
 
   const applyState = useCallback((next: AuctionStatePayload) => {
     const prevAuction = stateRef.current?.auction;
@@ -32,6 +37,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     }
     stateRef.current = next;
     setState(next);
+    auctionIdRef.current = next.auction?.id ?? null;
     setError(null);
     return next;
   }, []);
@@ -47,6 +53,14 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       throw err;
     }
   }, [roundId, enabled, applyState]);
+
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = undefined;
+      void refresh().catch(() => undefined);
+    }, REFRESH_DEBOUNCE_MS);
+  }, [refresh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,44 +84,41 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'auctions', filter: `round_id=eq.${roundId}` },
-            () => {
-              void refresh();
+            () => scheduleRefresh(),
+          )
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'auction_bids' },
+            (payload) => {
+              const aid = (payload.new as { auction_id?: string })?.auction_id;
+              if (aid && auctionIdRef.current && aid !== auctionIdRef.current) return;
+              scheduleRefresh();
             },
           )
           .on(
             'postgres_changes',
-            { event: '*', schema: 'public', table: 'auction_bids' },
-            () => {
-              void refresh();
-            },
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'auction_passes' },
-            () => {
-              void refresh();
+            { event: 'INSERT', schema: 'public', table: 'auction_passes' },
+            (payload) => {
+              const aid = (payload.new as { auction_id?: string })?.auction_id;
+              if (aid && auctionIdRef.current && aid !== auctionIdRef.current) return;
+              scheduleRefresh();
             },
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'draft_picks', filter: `round_id=eq.${roundId}` },
-            () => {
-              void refresh();
-            },
+            () => scheduleRefresh(),
           )
           .on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'rounds', filter: `id=eq.${roundId}` },
-            () => {
-              void refresh();
-            },
+            () => scheduleRefresh(),
           )
           .subscribe();
         channelRef.current = channel;
-        // Reconcile clock + state periodically (does not reset deadline — only re-reads ends_at)
         pollTimer = window.setInterval(() => {
           void refresh().catch(() => undefined);
-        }, 2500);
+        }, POLL_MS);
       } catch {
         /* error already set */
       } finally {
@@ -118,12 +129,13 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     return () => {
       cancelled = true;
       if (pollTimer) window.clearInterval(pollTimer);
+      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
       if (channelRef.current) {
         void getSupabase().removeChannel(channelRef.current);
         channelRef.current = null;
       }
     };
-  }, [roundId, enabled, refresh]);
+  }, [roundId, enabled, refresh, scheduleRefresh]);
 
   const auctionId = state?.auction?.id;
   const auctionStatus = state?.auction?.status;

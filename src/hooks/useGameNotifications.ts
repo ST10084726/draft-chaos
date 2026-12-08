@@ -38,7 +38,7 @@ export function useGameNotifications(options: {
   }, [options.auctionId, options.roundId]);
 
   const push = useCallback(
-    (type: NotificationType, message: string, eventKey?: string | null) => {
+    (type: NotificationType, message: string, eventKey?: string | null, ttlMs?: number) => {
       if (eventKey) {
         if (seenKeys.current.has(eventKey)) return;
         seenKeys.current.add(eventKey);
@@ -50,6 +50,7 @@ export function useGameNotifications(options: {
         type,
         message,
         eventKey,
+        ttlMs,
         roomId: options.roomId,
         roundId: options.roundId,
         auctionId: options.auctionId,

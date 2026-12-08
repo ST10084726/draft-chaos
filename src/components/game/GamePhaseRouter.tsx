@@ -22,6 +22,7 @@ import {
 } from '@/lib/resultsApi';
 import { mapRoomError } from '@/lib/gameTypes';
 import { Loader2 } from 'lucide-react';
+import { useRoomPresence } from '@/hooks/useRoomPresence';
 
 interface Props {
   room: Room;
@@ -32,6 +33,17 @@ interface Props {
 }
 
 export function GamePhaseRouter({ room, players, me, isHost, onRoomRefresh }: Props) {
+  const inGameplay =
+    room.status === 'auctioning' ||
+    room.status === 'reveal' ||
+    room.status === 'voting' ||
+    room.status === 'wheel' ||
+    room.status === 'category_select' ||
+    room.status === 'category_vote' ||
+    room.status === 'category_reveal' ||
+    room.status === 'drafting';
+  useRoomPresence(room.id, inGameplay);
+
   const { round, loading, refresh } = useRoundState(room.id, room.status);
   const {
     state: postDraft,

@@ -25,6 +25,7 @@ import type { AuctionStatePayload, GameRound, Room, RoomPlayer } from '@/lib/gam
 import { useGameNotifications } from '@/hooks/useGameNotifications';
 import { playSfx, unlockAudio } from '@/lib/sfx';
 import { leaveRoom } from '@/lib/roomsApi';
+import { preloadGameplayImages } from '@/lib/preloadGameplayImages';
 import { useNavigate } from 'react-router-dom';
 
 interface Props {
@@ -71,6 +72,15 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const [leaving, setLeaving] = useState(false);
   const [pricePulse, setPricePulse] = useState(false);
   const [highlightPickId, setHighlightPickId] = useState<string | null>(null);
+  const [freePickBanner, setFreePickBanner] = useState<{
+    itemName: string;
+    categoryItemId?: string;
+    imageUrl?: string | null;
+    imageVerified?: boolean | null;
+    imageReviewStatus?: string | null;
+    picksCount: number;
+    budgetRemaining: number;
+  } | null>(null);
   const [itemEnterKey, setItemEnterKey] = useState(0);
   const [soldFlash, setSoldFlash] = useState(false);
   const [outbidPulse, setOutbidPulse] = useState(false);
@@ -144,8 +154,26 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     lastOutcomeAt.current = at;
     const kind = outcome?.kind;
     const eventKey = `outcome:${at}`;
+    const winner = squads.find((s) => s.room_player_id === outcome?.room_player_id);
+    const isFreeAlloc =
+      kind === 'forced' &&
+      (outcome?.price ?? 0) === 0 &&
+      outcome?.item_name !== 'Squad auto-completed';
+    const isMeWinner = outcome?.room_player_id === state?.me_room_player_id;
+
     if (kind === 'purchased') {
       pushNote('item_sold', msg, eventKey);
+    } else if (isFreeAlloc) {
+      if (isMeWinner) {
+        pushNote(
+          'free_pick',
+          `FREE PICK ACQUIRED! ${outcome?.item_name ?? 'Pick'} has joined your squad for $0.`,
+          `${eventKey}:self`,
+          4500,
+        );
+      } else {
+        pushNote('free_pick', msg, `${eventKey}:other`, 3000);
+      }
     } else if (kind === 'forced') {
       pushNote('free_pick', msg, eventKey);
     } else {
@@ -154,17 +182,28 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     if (kind === 'purchased' || kind === 'forced') {
       setSoldFlash(true);
       window.setTimeout(() => setSoldFlash(false), 450);
-      const winner = squads.find((s) => s.room_player_id === outcome?.room_player_id);
       const newest = winner?.picks?.[winner.picks.length - 1];
       if (newest?.category_item_id) {
         setHighlightPickId(newest.category_item_id);
-        window.setTimeout(() => setHighlightPickId(null), 350);
+        window.setTimeout(() => setHighlightPickId(null), isFreeAlloc && isMeWinner ? 2800 : 900);
+      }
+      if (isFreeAlloc && isMeWinner && winner) {
+        setFreePickBanner({
+          itemName: outcome?.item_name ?? newest?.item_name ?? 'Pick',
+          categoryItemId: newest?.category_item_id,
+          imageUrl: newest?.image_url ?? null,
+          imageVerified: newest?.image_verified,
+          imageReviewStatus: newest?.image_review_status,
+          picksCount: winner.picks_count,
+          budgetRemaining: winner.budget_remaining,
+        });
+        window.setTimeout(() => setFreePickBanner(null), 4500);
       }
       if (winner?.squad_locked || (winner?.picks_count ?? 0) >= 5) {
         pushNote('squad_complete', 'Squad locked', `squad:${winner?.room_player_id}:${at}`);
       }
     }
-  }, [state?.last_outcome, squads, pushNote]);
+  }, [state?.last_outcome, state?.me_room_player_id, squads, pushNote]);
 
   useEffect(() => {
     const res = state?.last_resolution ?? null;
@@ -185,6 +224,33 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       lastLeaderId.current = null;
     }
   }, [auction?.item?.id]);
+
+  useEffect(() => {
+    if (!state) return;
+    const item = auction?.item;
+    const inputs = [];
+    if (item) {
+      inputs.push({
+        name: item.name,
+        imageUrl: item.image_url,
+        categorySlug,
+        itemId: item.id,
+        imageVerified: item.image_verified,
+        imageReviewStatus: item.image_review_status,
+      });
+    }
+    for (const pick of meSquad?.picks ?? []) {
+      inputs.push({
+        name: pick.item_name,
+        imageUrl: pick.image_url,
+        categorySlug,
+        itemId: pick.category_item_id,
+        imageVerified: pick.image_verified,
+        imageReviewStatus: pick.image_review_status,
+      });
+    }
+    preloadGameplayImages(inputs, 6);
+  }, [state, auction?.item, categorySlug, meSquad?.picks]);
 
   useEffect(() => {
     if (!auction?.id) return;
@@ -508,6 +574,8 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               itemId={item.id}
               name={item.name}
               imageUrl={item.image_url}
+              imageVerified={item.image_verified}
+              imageReviewStatus={item.image_review_status}
               categorySlug={categorySlug}
               size="portrait"
               priority
@@ -727,6 +795,39 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             </p>
           ) : null}
 
+          {freePickBanner ? (
+            <div
+              className="mb-1 shrink-0 rounded-lg border border-[#B9F52C]/45 bg-[#B9F52C]/10 px-2 py-1.5"
+              data-testid="free-pick-banner"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="font-display text-[10px] uppercase tracking-wide text-[#B9F52C]">
+                Free pick acquired!
+              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <ItemImage
+                  itemId={freePickBanner.categoryItemId}
+                  name={freePickBanner.itemName}
+                  imageUrl={freePickBanner.imageUrl}
+                  imageVerified={freePickBanner.imageVerified}
+                  imageReviewStatus={freePickBanner.imageReviewStatus}
+                  categorySlug={categorySlug}
+                  size="sm"
+                  rounded="md"
+                  priority
+                />
+                <p className="min-w-0 flex-1 text-[10px] leading-snug text-[#F5F5F5]">
+                  <span className="font-semibold">{freePickBanner.itemName}</span> joined your squad for{' '}
+                  <span className="text-[#B9F52C]">$0</span>.
+                  <span className="mt-0.5 block tabular-nums text-[#A1A1AA]">
+                    Squad {freePickBanner.picksCount}/{SQUAD_SIZE} · ${freePickBanner.budgetRemaining} left
+                  </span>
+                </p>
+              </div>
+            </div>
+          ) : null}
+
           {mobileTab === 'auction' ? (
             <div
               className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden"
@@ -765,6 +866,8 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
                       itemId={item.id}
                       name={item.name}
                       imageUrl={item.image_url}
+                      imageVerified={item.image_verified}
+                      imageReviewStatus={item.image_review_status}
                       categorySlug={categorySlug}
                       size="portrait"
                       priority
