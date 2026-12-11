@@ -30,6 +30,39 @@ export function resolveGameImageUrl(input: GameImageInput): string | null {
   return url?.trim() ? url.trim() : null;
 }
 
+/**
+ * Admin catalog/review preview: show the stored URL even when still pending.
+ * Gameplay continues to hide pending external URLs via resolveGameImageUrl.
+ */
+export function resolveAdminPreviewImageUrl(input: {
+  imageUrl?: string | null;
+  stagedUrl?: string | null;
+}): string | null {
+  const staged = input.stagedUrl?.trim() || null;
+  if (staged) return staged;
+  const raw = input.imageUrl?.trim() || null;
+  return raw || null;
+}
+
+/**
+ * Fandom/Wikia CDNs reject requests with no Referer (HTTP 403).
+ * Keep no-referrer for other hosts; send origin for Fandom.
+ */
+export function imageReferrerPolicy(
+  url: string | null | undefined,
+): 'no-referrer' | 'strict-origin-when-cross-origin' {
+  if (!url) return 'no-referrer';
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes('wikia.nocookie.net') || host.includes('fandom.com')) {
+      return 'strict-origin-when-cross-origin';
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'no-referrer';
+}
+
 /** Display URL including deterministic SVG placeholder when nothing is approved. */
 export function resolveGameImageDisplay(input: GameImageInput): string {
   const direct = resolveGameImageUrl(input);

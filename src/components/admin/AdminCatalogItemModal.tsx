@@ -15,6 +15,7 @@ import {
   validateImageUrl,
   type ImageValidationResult,
 } from '@/lib/imageValidation';
+import { imageReferrerPolicy } from '@/lib/imageService';
 import { optimizeImageToWebpBlob } from '@/lib/imageWebp';
 import {
   defaultCatalogItemForm,
@@ -365,7 +366,7 @@ export function AdminCatalogItemModal(props: Props) {
                     setReplacementFile(null);
                   }}
                 >
-                  <img src={c.thumbUrl} alt="" className="aspect-[3/4] w-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={c.thumbUrl} alt="" className="aspect-[3/4] w-full object-cover" referrerPolicy={imageReferrerPolicy(c.thumbUrl)} />
                 </button>
               ))}
             </div>
@@ -437,7 +438,7 @@ function CatalogImageDrop(props: {
       tabIndex={0}
     >
       {props.preview ? (
-        <img src={props.preview} alt="" className="max-h-52 w-full object-cover object-top" referrerPolicy="no-referrer" />
+        <img src={props.preview} alt="" className="max-h-52 w-full object-cover object-top" referrerPolicy={imageReferrerPolicy(props.preview)} />
       ) : (
         <div className="flex aspect-[3/4] items-center justify-center px-3 text-center text-xs text-white/40">
           Drop, paste, or upload an image

@@ -7,7 +7,7 @@ import {
   type ImageCatalogRow,
 } from '@/lib/imageAdminApi';
 import { searchImageCandidates, type ImageCandidate } from '@/lib/imageCandidateSearch';
-import { resolveGameImageUrl } from '@/lib/imageService';
+import { imageReferrerPolicy, resolveAdminPreviewImageUrl } from '@/lib/imageService';
 import { ingestUrlToStorage, uploadCatalogWebp } from '@/lib/imageStorageUpload';
 import {
   revokeValidationPreview,
@@ -60,16 +60,7 @@ export function AdminReviewModal(props: Props) {
   const savingRef = useRef(false);
 
   const currentUrl = useMemo(
-    () =>
-      row
-        ? resolveGameImageUrl({
-            name: row.item_name,
-            imageUrl: row.image_url,
-            categorySlug: row.category_slug,
-            imageVerified: row.image_verified,
-            imageReviewStatus: row.image_review_status,
-          })
-        : null,
+    () => (row ? resolveAdminPreviewImageUrl({ imageUrl: row.image_url }) : null),
     [row],
   );
 
@@ -440,7 +431,7 @@ function ReviewModalShell(p: {
             <figcaption className="mb-2 text-xs uppercase tracking-wide text-white/40">Current</figcaption>
             <div className="mx-auto max-h-[min(52vh,420px)] w-full max-w-[280px] overflow-hidden rounded-xl border border-white/10 bg-[#0C0D10]">
               {p.currentUrl ? (
-                <img src={p.currentUrl} alt="" className="h-full max-h-[min(52vh,420px)] w-full object-cover object-top" referrerPolicy="no-referrer" />
+                <img src={p.currentUrl} alt="" className="h-full max-h-[min(52vh,420px)] w-full object-cover object-top" referrerPolicy={imageReferrerPolicy(p.currentUrl)} />
               ) : (
                 <div className="flex aspect-[3/4] items-center justify-center text-sm text-white/40">Missing</div>
               )}
@@ -488,7 +479,7 @@ function ReviewModalShell(p: {
                     p.selectedCandidateUrl === c.url ? 'border-[#B9F52C] ring-1 ring-[#B9F52C]/50' : 'border-white/10'
                   }`}
                 >
-                  <img src={c.thumbUrl} alt="" className="aspect-[3/4] w-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={c.thumbUrl} alt="" className="aspect-[3/4] w-full object-cover" referrerPolicy={imageReferrerPolicy(c.thumbUrl)} />
                   <span className="block truncate px-1 py-0.5 text-[9px] text-white/50">{c.source}</span>
                   {c.width && c.height ? (
                     <span className="block px-1 text-[8px] text-white/30">
@@ -565,7 +556,7 @@ function ReviewDropZone(props: {
       tabIndex={0}
     >
       {props.preview ? (
-        <img src={props.preview} alt="" className="h-full max-h-[min(52vh,420px)] w-full object-cover object-top" referrerPolicy="no-referrer" />
+        <img src={props.preview} alt="" className="h-full max-h-[min(52vh,420px)] w-full object-cover object-top" referrerPolicy={imageReferrerPolicy(props.preview)} />
       ) : (
         <div className="flex aspect-[3/4] flex-col items-center justify-center gap-2 px-3 text-center text-xs text-white/40">
           <p>Drop, paste (Ctrl+V), or upload</p>

@@ -1,5 +1,5 @@
 import { isImageUrlCachedLoaded } from '@/lib/imageLoadCache';
-import { resolveGameImageUrl, type GameImageInput } from '@/lib/imageService';
+import { imageReferrerPolicy, resolveGameImageUrl, type GameImageInput } from '@/lib/imageService';
 
 /** Fire-and-forget preload for auction + squad artwork (deduped). */
 export function preloadGameplayImages(inputs: GameImageInput[], limit = 6): void {
@@ -13,7 +13,7 @@ export function preloadGameplayImages(inputs: GameImageInput[], limit = 6): void
   }
   for (const url of urls) {
     const img = new Image();
-    img.referrerPolicy = 'no-referrer';
+    img.referrerPolicy = imageReferrerPolicy(url);
     img.src = url;
   }
 }

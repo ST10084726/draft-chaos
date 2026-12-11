@@ -5,7 +5,7 @@ import {
   markImageUrlFailed,
   markImageUrlLoaded,
 } from '@/lib/imageLoadCache';
-import { recordImageLoadFailure, resolveGameImageUrl } from '@/lib/imageService';
+import { imageReferrerPolicy, recordImageLoadFailure, resolveGameImageUrl } from '@/lib/imageService';
 
 export type ItemImageSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero' | 'portrait';
 
@@ -162,7 +162,7 @@ export function ItemImage({
         role="presentation"
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
-        referrerPolicy="no-referrer"
+        referrerPolicy={imageReferrerPolicy(displaySrc)}
         className={`relative z-[2] h-full w-full border border-[#303238] bg-[#17191E] object-cover object-top ${ROUND[rounded]} ${
           showSkeleton ? 'opacity-0' : 'opacity-100'
         } transition-opacity duration-200 ${imgClassName}`}

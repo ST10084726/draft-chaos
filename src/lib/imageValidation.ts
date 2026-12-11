@@ -1,3 +1,5 @@
+import { imageReferrerPolicy } from '@/lib/imageService';
+
 export type ImageValidationResult = {
   ok: boolean;
   errors: string[];
@@ -30,7 +32,7 @@ function probeImageElement(url: string, timeoutMs = 12000): Promise<{ width: num
       clearTimeout(timer);
       resolve(null);
     };
-    img.referrerPolicy = 'no-referrer';
+    img.referrerPolicy = imageReferrerPolicy(url);
     img.src = url;
   });
 }

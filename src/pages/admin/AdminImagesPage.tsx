@@ -32,7 +32,7 @@ import {
   type CatalogStatusFilter,
 } from '@/lib/catalogAdminFilters';
 import { isCatalogCategoryActive } from '@/data/categories';
-import { resolveGameImageUrl } from '@/lib/imageService';
+import { imageReferrerPolicy, resolveAdminPreviewImageUrl } from '@/lib/imageService';
 import { createReviewDraftStore } from '@/lib/reviewDraft';
 import type { BulkApproveRow } from '@/lib/imageAdminApi';
 
@@ -582,12 +582,9 @@ function CatalogGrid(props: {
   return (
     <div className="mx-auto mt-6 grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {props.rows.map((row) => {
-        const src = resolveGameImageUrl({
-          name: row.item_name,
+        const src = resolveAdminPreviewImageUrl({
           imageUrl: row.image_url,
-          categorySlug: row.category_slug,
-          imageVerified: row.image_verified,
-          imageReviewStatus: row.image_review_status,
+          stagedUrl: props.stagedUrls[row.item_id],
         });
         const checked = props.selectedIds.has(row.item_id);
         return (
@@ -634,7 +631,7 @@ function CatalogGrid(props: {
                     alt=""
                     className="h-full w-full object-cover object-top"
                     loading="lazy"
-                    referrerPolicy="no-referrer"
+                    referrerPolicy={imageReferrerPolicy(src)}
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-xs text-white/30">No image</div>
