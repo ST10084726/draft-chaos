@@ -9,8 +9,18 @@ import {
   passAuction,
 } from '@/lib/auctionApi';
 
-const REFRESH_DEBOUNCE_MS = 120;
-const POLL_MS = 5000;
+const REFRESH_DEBOUNCE_MS = 180;
+const POLL_MS = 6000;
+const RESYNC_CODES = new Set([
+  'OUTBID',
+  'INVALID_BID',
+  'AUCTION_CLOSED',
+  'AUCTION_ALREADY_OPEN',
+  'TIMER_EXPIRED',
+  'AUCTION_NOT_FOUND',
+  'ALREADY_LEADING',
+  'ALREADY_PASSED',
+]);
 
 export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [state, setState] = useState<AuctionStatePayload | null>(null);
@@ -20,60 +30,90 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [pending, setPending] = useState(false);
   const channelRef = useRef<ReturnType<ReturnType<typeof getSupabase>['channel']> | null>(null);
   const pendingRef = useRef(false);
-  const bidAuctionIdRef = useRef<string | null>(null);
   const finalizeLock = useRef(false);
   const stateRef = useRef<AuctionStatePayload | null>(null);
   const refreshTimerRef = useRef<number | undefined>(undefined);
   const auctionIdRef = useRef<string | null>(null);
+  const versionRef = useRef(0);
+  const inFlightRef = useRef<Promise<AuctionStatePayload | null> | null>(null);
+  const forceNextRef = useRef(false);
 
-  const applyState = useCallback((next: AuctionStatePayload) => {
+  const applyState = useCallback((next: AuctionStatePayload, force = false) => {
     const prevAuction = stateRef.current?.auction;
     const nextAuction = next.auction;
-    if (nextAuction && !shouldAcceptAuctionState(prevAuction, nextAuction)) {
+    const prevVersion = versionRef.current || stateRef.current?.state_version || 0;
+    const nextVersion = next.state_version ?? 0;
+
+    if (
+      !force &&
+      nextAuction &&
+      !shouldAcceptAuctionState(prevAuction, nextAuction, prevVersion, nextVersion || null)
+    ) {
       return stateRef.current;
     }
+
     if (next.server_time) {
       setClockOffsetMs(estimateClockOffsetMs(next.server_time));
     }
     stateRef.current = next;
+    if (typeof next.state_version === 'number') {
+      versionRef.current = Math.max(versionRef.current, next.state_version);
+    }
     setState(next);
     auctionIdRef.current = next.auction?.id ?? null;
     setError(null);
     return next;
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (!roundId || !enabled) return null;
-    try {
-      const next = await getAuctionState(roundId);
-      return applyState(next);
-    } catch (err) {
-      const code = err instanceof Error ? err.message : 'UNKNOWN';
-      setError(code);
-      throw err;
-    }
-  }, [roundId, enabled, applyState]);
+  const refresh = useCallback(
+    async (force = false) => {
+      if (!roundId || !enabled) return null;
+      if (inFlightRef.current && !force) {
+        return inFlightRef.current;
+      }
+      const run = (async () => {
+        try {
+          const next = await getAuctionState(roundId);
+          const forced = force || forceNextRef.current;
+          forceNextRef.current = false;
+          return applyState(next, forced);
+        } catch (err) {
+          const code = err instanceof Error ? err.message : 'UNKNOWN';
+          setError(code);
+          throw err;
+        } finally {
+          inFlightRef.current = null;
+        }
+      })();
+      inFlightRef.current = run;
+      return run;
+    },
+    [roundId, enabled, applyState],
+  );
 
   const scheduleRefresh = useCallback(() => {
     if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = window.setTimeout(() => {
       refreshTimerRef.current = undefined;
-      void refresh().catch(() => undefined);
+      void refresh(false).catch(() => undefined);
     }, REFRESH_DEBOUNCE_MS);
   }, [refresh]);
 
   useEffect(() => {
     let cancelled = false;
     let pollTimer: number | undefined;
+
     async function boot() {
       if (!roundId || !enabled) {
         setState(null);
         stateRef.current = null;
+        versionRef.current = 0;
         return;
       }
       setLoading(true);
       try {
-        await refresh();
+        forceNextRef.current = true;
+        await refresh(true);
         if (cancelled) return;
         const supabase = getSupabase();
         if (channelRef.current) {
@@ -91,7 +131,9 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
             { event: 'INSERT', schema: 'public', table: 'auction_bids' },
             (payload) => {
               const aid = (payload.new as { auction_id?: string })?.auction_id;
-              if (aid && auctionIdRef.current && aid !== auctionIdRef.current) return;
+              // Ignore global noise when we do not yet know the active lot,
+              // and ignore other rooms' auctions.
+              if (!aid || !auctionIdRef.current || aid !== auctionIdRef.current) return;
               scheduleRefresh();
             },
           )
@@ -100,7 +142,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
             { event: 'INSERT', schema: 'public', table: 'auction_passes' },
             (payload) => {
               const aid = (payload.new as { auction_id?: string })?.auction_id;
-              if (aid && auctionIdRef.current && aid !== auctionIdRef.current) return;
+              if (!aid || !auctionIdRef.current || aid !== auctionIdRef.current) return;
               scheduleRefresh();
             },
           )
@@ -114,10 +156,14 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
             { event: 'UPDATE', schema: 'public', table: 'rounds', filter: `id=eq.${roundId}` },
             () => scheduleRefresh(),
           )
-          .subscribe();
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              void refresh(true).catch(() => undefined);
+            }
+          });
         channelRef.current = channel;
         pollTimer = window.setInterval(() => {
-          void refresh().catch(() => undefined);
+          void refresh(false).catch(() => undefined);
         }, POLL_MS);
       } catch {
         /* error already set */
@@ -126,8 +172,20 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       }
     }
     void boot();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && roundId && enabled) {
+        forceNextRef.current = true;
+        void refresh(true).catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
       if (pollTimer) window.clearInterval(pollTimer);
       if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
       if (channelRef.current) {
@@ -148,9 +206,10 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       if (finalizeLock.current) return;
       finalizeLock.current = true;
       void finalizeAuction(auctionId)
-        .then((next) => applyState(next))
+        .then((next) => applyState(next, true))
         .catch(() => {
-          void refresh().catch(() => undefined);
+          forceNextRef.current = true;
+          void refresh(true).catch(() => undefined);
         })
         .finally(() => {
           finalizeLock.current = false;
@@ -171,20 +230,22 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       const min = auction.min_next_bid ?? auction.next_bid;
       if (min == null || !Number.isInteger(amount) || amount < min) return;
       pendingRef.current = true;
-      bidAuctionIdRef.current = auction.id;
       setPending(true);
       setError(null);
       try {
         const next = await placeAuctionBid(auction.id, amount);
-        return applyState(next);
+        return applyState(next, true);
       } catch (err) {
         const code = err instanceof Error ? err.message : 'UNKNOWN';
         setError(code);
-        await refresh().catch(() => undefined);
+        forceNextRef.current = true;
+        await refresh(true).catch(() => undefined);
+        if (RESYNC_CODES.has(code)) {
+          /* state refreshed — surface code for UI */
+        }
         throw err;
       } finally {
         pendingRef.current = false;
-        bidAuctionIdRef.current = null;
         setPending(false);
       }
     },
@@ -199,11 +260,12 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     setError(null);
     try {
       const next = await passAuction(auction.id);
-      return applyState(next);
+      return applyState(next, true);
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
       setError(code);
-      await refresh().catch(() => undefined);
+      forceNextRef.current = true;
+      await refresh(true).catch(() => undefined);
       throw err;
     } finally {
       pendingRef.current = false;

@@ -18,6 +18,8 @@ export interface RecapPick {
   allocation_kind?: string | null;
   is_auto_filled?: boolean;
   image_url?: string | null;
+  image_verified?: boolean | null;
+  image_review_status?: string | null;
   category_item_id?: string | null;
 }
 
@@ -48,10 +50,10 @@ export interface RecapPayload {
   squads: RecapSquad[];
 }
 
-export const RECAP_SIZES: Record<RecapFormat, { w: number; minH: number }> = {
-  portrait: { w: 1080, minH: 720 },
-  landscape: { w: 1920, minH: 1080 },
-  story: { w: 1080, minH: 1350 },
+export const RECAP_SIZES: Record<RecapFormat, { w: number; minH: number; fixedH?: number }> = {
+  portrait: { w: 1080, minH: 1350 },
+  landscape: { w: 1920, minH: 1080, fixedH: 1080 },
+  story: { w: 1080, minH: 1920, fixedH: 1920 },
 };
 
 const EXPORT_SCALE = 2;
@@ -112,14 +114,35 @@ function drawCover(
   h: number,
   radius = 12,
 ) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (iw <= 0 || ih <= 0) return;
   ctx.save();
   roundRect(ctx, x, y, w, h, radius);
   ctx.clip();
-  const scale = Math.max(w / img.width, h / img.height);
-  const dw = img.width * scale;
-  const dh = img.height * scale;
+  const scale = Math.max(w / iw, h / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   ctx.restore();
+}
+
+async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  const fromToBlob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((b) => resolve(b), 'image/png');
+  });
+  if (fromToBlob && fromToBlob.size > 0) return fromToBlob;
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    if (blob.size > 0) return blob;
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.error('[recap-export] canvas encode failed', err);
+    }
+  }
+  throw new Error('BLOB_FAILED');
 }
 
 function drawWrappedLines(
@@ -219,6 +242,8 @@ function drawSquadCard(
         {
           name: pick.item_name,
           imageUrl: pick.image_url,
+          imageVerified: pick.image_verified,
+          imageReviewStatus: pick.image_review_status,
           itemId: pick.category_item_id,
           categorySlug,
         },
@@ -281,6 +306,8 @@ export async function renderDraftRecapDetailed(
     (s.picks ?? []).map((pick) => ({
       name: pick.item_name,
       imageUrl: pick.image_url,
+      imageVerified: pick.image_verified,
+      imageReviewStatus: pick.image_review_status,
       itemId: pick.category_item_id,
       categorySlug: payload.category_slug,
     })),
@@ -295,8 +322,20 @@ export async function renderDraftRecapDetailed(
   const headerH = 168;
   const footerH = 48;
   const rowGap = recapRowGap();
-  const totalGridH = grid.rows * cardH + Math.max(0, grid.rows - 1) * rowGap;
-  const h = Math.max(RECAP_SIZES[format].minH, headerH + totalGridH + footerH + 28);
+  const spec = RECAP_SIZES[format];
+  let totalGridH = grid.rows * cardH + Math.max(0, grid.rows - 1) * rowGap;
+  let fittedCardH = cardH;
+
+  if (spec.fixedH) {
+    const maxGridH = spec.fixedH - headerH - footerH - 28;
+    if (totalGridH > maxGridH && grid.rows > 0) {
+      fittedCardH = Math.floor((maxGridH - Math.max(0, grid.rows - 1) * rowGap) / grid.rows);
+      fittedCardH = Math.max(160, fittedCardH);
+      totalGridH = grid.rows * fittedCardH + Math.max(0, grid.rows - 1) * rowGap;
+    }
+  }
+
+  const h = spec.fixedH ?? Math.max(spec.minH, headerH + totalGridH + footerH + 28);
 
   const canvas = document.createElement('canvas');
   canvas.width = w * EXPORT_SCALE;
@@ -350,7 +389,17 @@ export async function renderDraftRecapDetailed(
     const row = Math.floor(i / grid.cols);
     const x = padX + col * (grid.cardWidth + grid.gapX);
     const y = padTop + row * (cardH + rowGap);
-    drawSquadCard(ctx, squads[i]!, x, y, grid.cardWidth, cardH, starting, payload.category_slug, images);
+    drawSquadCard(
+      ctx,
+      squads[i]!,
+      x,
+      y,
+      grid.cardWidth,
+      fittedCardH,
+      starting,
+      payload.category_slug,
+      images,
+    );
   }
 
   const slogan = options?.caption ?? payload.result_caption ?? pickRecapCaption();
@@ -363,10 +412,7 @@ export async function renderDraftRecapDetailed(
   ctx.fillText(slogan.slice(0, 48), w - padX, footerY);
   ctx.textAlign = 'left';
 
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('BLOB_FAILED'))), 'image/png');
-  });
-
+  const blob = await canvasToPngBlob(canvas);
   return { blob, failedImages: failed };
 }
 

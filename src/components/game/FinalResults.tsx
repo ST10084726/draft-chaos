@@ -82,6 +82,7 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
   }, []);
 
   const runExport = async (mode: 'all' | 'mine' | 'share' | 'link' | 'preview') => {
+    if (sharing) return;
     setSharing(true);
     setShareNote(null);
     playSfx('click');
@@ -94,18 +95,25 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
         setShareNote('Results link copied.');
         return;
       }
-      setShareNote('Preparing your recap…');
+      setShareNote('Preparing recap…');
+      setShareNote('Loading squad images…');
       const { blob, failedImages } = await renderDraftRecapDetailed(recapPayload, format, {
         onlyPlayerId: mode === 'mine' ? state.me_room_player_id : null,
       });
+      setShareNote('Generating image…');
       const filename =
         mode === 'mine' ? `draft-chaos-my-squad-${format}.png` : `chaos-recap-${format}.png`;
       if (mode === 'preview') {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         setPreviewUrl(URL.createObjectURL(blob));
-        setShareNote('Preview ready.');
+        setShareNote(
+          failedImages.length
+            ? `Preview ready — ${failedImages.length} image(s) used fallback art.`
+            : 'Preview ready.',
+        );
         return;
       }
+      setShareNote('Downloading image…');
       if (mode === 'share') {
         const result = await shareOrDownloadBlob(
           blob,
@@ -132,8 +140,20 @@ export function FinalResults({ state, isHost, busy, onPlayAgain, onReturnLobby }
               : 'Saved The Chaos Recap PNG.',
         );
       }
-    } catch {
-      setShareNote('Could not export — check connection and retry.');
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'UNKNOWN';
+      if (import.meta.env.DEV) {
+        console.error('[recap-export]', err);
+      }
+      if (code === 'NO_SQUADS') {
+        setShareNote('Nothing to export yet — finish the round and try again.');
+      } else if (code === 'BLOB_FAILED' || code === 'CANVAS_UNSUPPORTED') {
+        setShareNote('Could not encode recap image — try another format or browser.');
+      } else if (code === 'ROUND_MISSING') {
+        setShareNote('Results link unavailable for this round.');
+      } else {
+        setShareNote('Could not export recap — retry in a moment.');
+      }
     } finally {
       setSharing(false);
     }

@@ -359,10 +359,20 @@ export function mapRoomError(code: string): { title: string; hint: string } {
         title: 'Category too small for this lobby.',
         hint: 'Need at least 5 unique characters per player (30 for 6 players). Pick another category or fewer people.',
       };
+    case 'OUTBID':
+      return {
+        title: 'Someone bid first.',
+        hint: 'The minimum just went up — your amount was too low. Try again.',
+      };
     case 'INVALID_BID':
       return {
         title: 'Bid amount rejected.',
         hint: 'Bid must be at least the minimum legal next bid and not above your budget.',
+      };
+    case 'AUCTION_ALREADY_OPEN':
+      return {
+        title: 'Next item already live.',
+        hint: 'Syncing the current auction — wait a beat and continue.',
       };
     case 'AUCTION_SCHEMA_MISMATCH':
       return {
@@ -483,6 +493,7 @@ export function extractRpcError(err: unknown): string {
     'NO_CARD',
     'INVALID_ACTION',
     'INVALID_BID',
+    'OUTBID',
     'CANNOT_PASS_WHILE_LEADING',
     'ALREADY_PASSED',
     'AUCTION_CLOSED',
@@ -730,6 +741,8 @@ export interface AuctionStatePayload {
   last_resolution?: 'skipped' | 'forced' | 'sold' | null;
   players: AuctionPlayerStrip[];
   server_time: string;
+  /** Monotonic-ish server sync token (V3.16+) for rejecting stale Realtime refreshes. */
+  state_version?: number;
   keep_reserve?: boolean;
   arena_version?: string;
 }
