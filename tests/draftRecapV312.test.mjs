@@ -17,10 +17,11 @@ test('recap layout module defines 2-col grid for 5+ players', () => {
   }
 });
 
-test('recap image prep retries and fallback display', () => {
+test('recap image prep retries and forces SVG fallback', () => {
   const src = readFileSync('src/lib/recapImagePrep.ts', 'utf8');
   assert.match(src, /preloadRecapImages/);
-  assert.match(src, /resolveGameImageDisplay/);
+  assert.match(src, /fallbackImageDataUri/);
+  assert.match(src, /loadSvgFallback/);
   assert.match(src, /stableImageCacheKey/);
 });
 

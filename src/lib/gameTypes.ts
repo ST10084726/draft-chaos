@@ -5,12 +5,29 @@ export type RoomStatus =
   | 'category_vote'
   | 'wheel'
   | 'category_reveal'
+  | 'preparing'
   | 'drafting'
   | 'auctioning'
   | 'reveal'
   | 'voting'
   | 'round_results'
   | 'finished';
+
+export type StartHandshakePhase = 'loading' | 'countdown' | 'failed';
+
+export interface StartHandshake {
+  attempt_id?: string;
+  mode?: string;
+  category_slug?: string | null;
+  roster_user_ids?: string[];
+  prepare_expires_at?: string | null;
+  countdown_ends_at?: string | null;
+  phase?: StartHandshakePhase | string;
+  fail_reason?: string | null;
+  failed_user_ids?: string[];
+  failed_names?: string[];
+  failed_at?: string | null;
+}
 
 export type RoundStatus =
   | 'nominating'
@@ -235,6 +252,7 @@ export interface Room {
   host_grace_seconds: number;
   settings: Record<string, unknown>;
   session_payload?: Record<string, unknown>;
+  start_attempt_id?: string | null;
   created_at: string;
   updated_at: string;
   expires_at: string;
@@ -252,9 +270,18 @@ export interface RoomPlayer {
   is_connected: boolean;
   is_removed: boolean;
   intentionally_left: boolean;
+  prepared_attempt_id?: string | null;
+  grace_until?: string | null;
   score: number;
   joined_at: string;
   last_seen_at: string;
+}
+
+export function getStartHandshake(room: Room | null | undefined): StartHandshake | null {
+  if (!room?.settings || typeof room.settings !== 'object') return null;
+  const raw = (room.settings as Record<string, unknown>).start_handshake;
+  if (!raw || typeof raw !== 'object') return null;
+  return raw as StartHandshake;
 }
 
 export interface CreateRoomInput {
@@ -311,7 +338,40 @@ export function mapRoomError(code: string): { title: string; hint: string } {
     case 'NEED_MORE_PLAYERS':
       return { title: 'Need at least two players.', hint: 'Share the invite link and wait for one more friend.' };
     case 'PLAYERS_NOT_READY':
-      return { title: 'Not everyone is ready.', hint: 'Nudge the lobby until every connected player hits Ready.' };
+      return {
+        title: 'Not everyone is ready.',
+        hint: 'Every connected player (including the host) must Ready up. Remove disconnected seats before starting.',
+      };
+    case 'PREPARE_TIMEOUT':
+      return {
+        title: 'Battle prep timed out.',
+        hint: 'A player failed to load in time. Ready up again and retry Start Game.',
+      };
+    case 'PLAYER_DISCONNECT_PREPARE':
+    case 'PLAYER_DISCONNECT_COUNTDOWN':
+      return {
+        title: 'A player dropped during start.',
+        hint: 'Returned to lobby. The disconnected player must Ready up again.',
+      };
+    case 'PREPARE_FAILED':
+    case 'PREPARE_ACK_LOST':
+    case 'PREPARE_INVALID':
+      return {
+        title: 'Could not start the battle.',
+        hint: 'Everyone is back in the lobby. Ready up and try again.',
+      };
+    case 'NOT_IN_START_ROSTER':
+      return {
+        title: 'You are not in this start roster.',
+        hint: 'Wait for the host to return to lobby and start again.',
+      };
+    case 'INVALID_ATTEMPT':
+    case 'PREPARE_NOT_ACTIVE':
+    case 'COUNTDOWN_NOT_READY':
+      return {
+        title: 'Start handshake out of sync.',
+        hint: 'Refreshing lobby state — if stuck, ask the host to cancel and retry.',
+      };
     case 'HOST_ONLY':
       return { title: 'Host-only move.', hint: 'Only the host can change settings, remove players, or start the game.' };
     case 'NOT_AUTHENTICATED':
@@ -363,6 +423,25 @@ export function mapRoomError(code: string): { title: string; hint: string } {
       return {
         title: 'Someone bid first.',
         hint: 'The minimum just went up — your amount was too low. Try again.',
+      };
+    case 'BID_TIMEOUT':
+    case 'PASS_TIMEOUT':
+    case 'RPC_TIMEOUT':
+    case 'STATE_TIMEOUT':
+    case 'FINALIZE_TIMEOUT':
+      return {
+        title: 'Server took too long.',
+        hint: 'Syncing the live auction — check if your bid already landed before tapping again.',
+      };
+    case 'ACTION_IN_FLIGHT':
+      return {
+        title: 'Still submitting.',
+        hint: 'Wait for the current bid or pass to finish before sending another.',
+      };
+    case 'AUCTION_PAUSED':
+      return {
+        title: 'Auction paused.',
+        hint: 'Waiting for enough players to reconnect. Your bid and squad are safe.',
       };
     case 'INVALID_BID':
       return {
@@ -461,6 +540,16 @@ export function extractRpcError(err: unknown): string {
     'INVALID_DISPLAY_NAME',
     'NEED_MORE_PLAYERS',
     'PLAYERS_NOT_READY',
+    'PREPARE_TIMEOUT',
+    'PLAYER_DISCONNECT_PREPARE',
+    'PLAYER_DISCONNECT_COUNTDOWN',
+    'PREPARE_FAILED',
+    'PREPARE_ACK_LOST',
+    'PREPARE_INVALID',
+    'NOT_IN_START_ROSTER',
+    'INVALID_ATTEMPT',
+    'PREPARE_NOT_ACTIVE',
+    'COUNTDOWN_NOT_READY',
     'HOST_ONLY',
     'NOT_AUTHENTICATED',
     'NOT_A_MEMBER',
@@ -499,6 +588,7 @@ export function extractRpcError(err: unknown): string {
     'AUCTION_CLOSED',
     'AUCTION_NOT_FOUND',
     'AUCTION_ALREADY_OPEN',
+    'AUCTION_PAUSED',
     'NO_GIVES_LEFT',
     'NOT_OPENER',
     'GIVE_AFTER_BID',

@@ -1,10 +1,11 @@
 import {
+  imageReferrerPolicy,
   recordImageLoadFailure,
-  resolveGameImageDisplay,
   resolveGameImageUrl,
   stableImageCacheKey,
   type GameImageInput,
 } from '@/lib/imageService';
+import { fallbackImageDataUri } from '@/lib/images';
 
 export type RecapPickImageRef = GameImageInput;
 
@@ -41,6 +42,13 @@ function loadFromSrc(src: string, useCors: boolean, timeoutMs: number): Promise<
     const img = new Image();
     if (!src.startsWith('data:') && !src.startsWith('blob:') && useCors) {
       img.crossOrigin = 'anonymous';
+    }
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      try {
+        img.referrerPolicy = imageReferrerPolicy(src);
+      } catch {
+        /* older browsers */
+      }
     }
     const timer = window.setTimeout(() => resolve(null), timeoutMs);
     img.onload = () => {
@@ -96,6 +104,8 @@ async function loadRasterForCanvas(
   url: string,
   retries: number,
 ): Promise<HTMLImageElement | null> {
+  // Prefer CORS-friendly hosts (Supabase Storage / data). Still try a CORS fetch for
+  // approved legacy URLs — some CDNs allow anonymous reads; never weaken security with a proxy.
   if (isExportCorsFriendlyUrl(url)) {
     const fetched = await fetchAsDataUrl(url);
     if (fetched) {
@@ -111,7 +121,21 @@ async function loadRasterForCanvas(
     return null;
   }
 
-  // External CDNs without CORS (e.g. AniList) cannot be drawn on canvas — use styled fallback art.
+  // Best-effort CORS fetch for legacy approved external URLs (fails closed → SVG fallback).
+  const fetchedExternal = await fetchAsDataUrl(url);
+  if (fetchedExternal) {
+    const dataImg = await loadFromSrc(fetchedExternal, false, LOAD_TIMEOUT_MS);
+    if (dataImg && canvasProbeSafe(dataImg)) return dataImg;
+  }
+  recordImageLoadFailure(input, url);
+  return null;
+}
+
+async function loadSvgFallback(input: RecapPickImageRef, timeoutMs: number): Promise<HTMLImageElement | null> {
+  // Always force a data: SVG — never re-resolve to the same blocked external URL.
+  const svg = fallbackImageDataUri(input.name, input.emoji ?? '◆');
+  const img = await loadFromSrc(svg, false, timeoutMs);
+  if (img && canvasProbeSafe(img)) return img;
   return null;
 }
 
@@ -120,18 +144,21 @@ async function loadForCanvas(input: RecapPickImageRef, retries = DEFAULT_RETRIES
   const budget = () => Math.max(800, deadline - Date.now());
 
   const primary = resolveGameImageUrl(input);
-  const candidates = [...new Set([primary, input.imageUrl?.trim() || null].filter(Boolean))] as string[];
+  // Prefer Storage/data URLs first so export uses the same approved asset when mirrored.
+  const rawCandidates = [primary, input.imageUrl?.trim() || null].filter(Boolean) as string[];
+  const candidates = [
+    ...rawCandidates.filter((u) => isExportCorsFriendlyUrl(u)),
+    ...rawCandidates.filter((u) => !isExportCorsFriendlyUrl(u)),
+  ];
+  const uniqueCandidates = [...new Set(candidates)];
 
-  for (const url of candidates) {
+  for (const url of uniqueCandidates) {
     if (budget() <= 0) break;
     const img = await loadRasterForCanvas(input, url, retries);
     if (img) return img;
   }
 
-  const fallbackDisplay = resolveGameImageDisplay(input);
-  const fallbackImg = await loadFromSrc(fallbackDisplay, false, budget());
-  if (fallbackImg && canvasProbeSafe(fallbackImg)) return fallbackImg;
-  return null;
+  return loadSvgFallback(input, budget());
 }
 
 export interface RecapImagePrepResult {

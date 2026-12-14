@@ -386,6 +386,13 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
   const durationSec = Number(room.settings?.auction_seconds) > 0
     ? Number(room.settings?.auction_seconds)
     : AUCTION_DURATION_SECONDS;
+  const pauseMeta = (room.settings?.auction_pause ?? state.room?.settings?.auction_pause) as
+    | { active?: boolean; reason?: string; remaining_ms?: number; connected_count?: number }
+    | undefined;
+  const auctionPaused = Boolean(pauseMeta?.active);
+  const pauseEndsAt = auctionPaused
+    ? new Date(Date.now() + Math.max(0, Number(pauseMeta?.remaining_ms ?? 0))).toISOString()
+    : auction.ends_at;
   const groupSkipsRemaining = state.round?.group_skips_remaining ?? GROUP_SKIPS_TOTAL;
   const passLabel = 'Pass';
   const expandedSquad = squads.find((s) => s.room_player_id === expandedSquadId) ?? null;
@@ -441,7 +448,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             currentBid={auction.current_bid}
             amount={bidAmount}
             onChange={setBidAmount}
-            disabled={pending || !meState?.can_bid}
+            disabled={pending || auctionPaused || !meState?.can_bid}
             compact={opts?.compact}
           />
           <div className="grid grid-cols-2 gap-2">
@@ -450,7 +457,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               className={`btn-primary disabled:cursor-not-allowed disabled:opacity-40 ${
                 opts?.compact ? 'min-h-[44px] !rounded-xl !py-2.5 !text-xs' : 'min-h-[44px] !py-3'
               }`}
-              disabled={pending || !meState?.can_bid || bidAmount < minNext}
+              disabled={pending || auctionPaused || !meState?.can_bid || bidAmount < minNext}
               onClick={() => void onBid()}
               aria-keyshortcuts="b"
             >
@@ -462,7 +469,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               className={`btn-secondary disabled:cursor-not-allowed disabled:opacity-40 ${
                 opts?.compact ? 'min-h-[44px] !rounded-xl !py-2.5 !text-xs' : 'min-h-[44px] !py-3'
               }`}
-              disabled={pending || !meState?.can_pass}
+              disabled={pending || auctionPaused || !meState?.can_pass}
               onClick={() => void onPass()}
               aria-keyshortcuts="p"
             >
@@ -491,6 +498,19 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
       data-testid="arena-live-auction"
       className="relative min-h-0 rounded-2xl border border-[#303238] bg-[#17191E] p-3 sm:p-4 lg:p-5"
     >
+      {auctionPaused && (
+        <div
+          data-testid="arena-auction-paused"
+          className="mb-3 rounded-xl border border-warning-400/35 bg-warning-400/10 px-3 py-2 text-center text-sm"
+        >
+          <p className="font-display text-xs uppercase tracking-wide text-warning-300">Auction paused</p>
+          <p className="mt-1 text-[#A1A1AA]">
+            {pauseMeta?.reason === 'EVERYONE_DISCONNECTED'
+              ? 'Everyone disconnected — waiting for players to return. Bids and squads are preserved.'
+              : 'Need at least two connected players. Timer frozen; reconnecting players can resume.'}
+          </p>
+        </div>
+      )}
       <div className="mb-3 hidden items-start justify-between gap-3 lg:flex">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B9F52C]">Live Pick</p>
@@ -505,14 +525,19 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
           </div>
         </div>
         <div className="relative flex items-center gap-2">
-          {auction.status === 'open' && (
+          {auction.status === 'open' && !auctionPaused && (
             <div className="hidden lg:block">
               <CountdownRing
-                endsAt={auction.ends_at}
+                endsAt={pauseEndsAt}
                 clockOffsetMs={clockOffsetMs}
                 durationSec={durationSec}
               />
             </div>
+          )}
+          {auctionPaused && (
+            <span className="hidden rounded-lg border border-warning-400/40 px-2 py-1 text-[10px] uppercase tracking-wide text-warning-300 lg:inline">
+              Paused
+            </span>
           )}
           <button
             type="button"
@@ -747,13 +772,18 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               {state.category?.emoji} {state.category?.name} · #{auction.sequence_index} · {filledSlots}/
               {totalSlots} picks
             </p>
-            {auction.status === 'open' ? (
+            {auction.status === 'open' && !auctionPaused ? (
               <CountdownRing
-                endsAt={auction.ends_at}
+                endsAt={pauseEndsAt}
                 clockOffsetMs={clockOffsetMs}
                 durationSec={durationSec}
                 size="compact"
               />
+            ) : null}
+            {auctionPaused ? (
+              <span className="rounded-md border border-warning-400/40 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-warning-300">
+                Paused
+              </span>
             ) : null}
           </div>
 

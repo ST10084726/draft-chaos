@@ -3,14 +3,18 @@ import { getSupabase } from '@/lib/supabase';
 import type { AuctionStatePayload } from '@/lib/gameTypes';
 import { estimateClockOffsetMs, remainingMs, shouldAcceptAuctionState } from '@/lib/auctionClock';
 import {
+  AUCTION_RPC_TIMEOUT_MS,
   finalizeAuction,
   getAuctionState,
   placeAuctionBid,
   passAuction,
 } from '@/lib/auctionApi';
+import { newClientActionId } from '@/lib/rpcTimeout';
 
 const REFRESH_DEBOUNCE_MS = 180;
 const POLL_MS = 6000;
+/** Hard UI ceiling so SUBMITTING… can never stick if an await path stalls. */
+const PENDING_WATCHDOG_MS = AUCTION_RPC_TIMEOUT_MS + 4_000;
 const RESYNC_CODES = new Set([
   'OUTBID',
   'INVALID_BID',
@@ -20,7 +24,37 @@ const RESYNC_CODES = new Set([
   'AUCTION_NOT_FOUND',
   'ALREADY_LEADING',
   'ALREADY_PASSED',
+  'BID_TIMEOUT',
+  'PASS_TIMEOUT',
+  'STATE_TIMEOUT',
 ]);
+
+function bidLooksApplied(
+  beforeAuctionId: string | null | undefined,
+  amount: number,
+  meId: string | null | undefined,
+  next: AuctionStatePayload | null,
+): boolean {
+  if (!next?.auction || !meId || !beforeAuctionId) return false;
+  if (next.auction.id !== beforeAuctionId) {
+    // Lot advanced — bid may have closed the item early; treat as settled.
+    return true;
+  }
+  return (
+    next.auction.highest_bidder_id === meId &&
+    typeof next.auction.current_bid === 'number' &&
+    next.auction.current_bid >= amount
+  );
+}
+
+function passLooksApplied(
+  beforeAuctionId: string | null | undefined,
+  next: AuctionStatePayload | null,
+): boolean {
+  if (!next?.auction || !beforeAuctionId) return false;
+  if (next.auction.id !== beforeAuctionId) return true;
+  return Boolean(next.me?.has_passed);
+}
 
 export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [state, setState] = useState<AuctionStatePayload | null>(null);
@@ -30,6 +64,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [pending, setPending] = useState(false);
   const channelRef = useRef<ReturnType<ReturnType<typeof getSupabase>['channel']> | null>(null);
   const pendingRef = useRef(false);
+  const pendingWatchdogRef = useRef<number | undefined>(undefined);
   const finalizeLock = useRef(false);
   const stateRef = useRef<AuctionStatePayload | null>(null);
   const refreshTimerRef = useRef<number | undefined>(undefined);
@@ -37,6 +72,32 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const versionRef = useRef(0);
   const inFlightRef = useRef<Promise<AuctionStatePayload | null> | null>(null);
   const forceNextRef = useRef(false);
+  const actionGenRef = useRef(0);
+  const refreshRef = useRef<(force?: boolean) => Promise<AuctionStatePayload | null>>(async () => null);
+
+  const clearPending = useCallback(() => {
+    pendingRef.current = false;
+    setPending(false);
+    if (pendingWatchdogRef.current) {
+      window.clearTimeout(pendingWatchdogRef.current);
+      pendingWatchdogRef.current = undefined;
+    }
+  }, []);
+
+  const armPending = useCallback(() => {
+    pendingRef.current = true;
+    setPending(true);
+    if (pendingWatchdogRef.current) window.clearTimeout(pendingWatchdogRef.current);
+    const gen = ++actionGenRef.current;
+    pendingWatchdogRef.current = window.setTimeout(() => {
+      if (actionGenRef.current !== gen) return;
+      pendingRef.current = false;
+      setPending(false);
+      setError('BID_TIMEOUT');
+      forceNextRef.current = true;
+      void refreshRef.current(true).catch(() => undefined);
+    }, PENDING_WATCHDOG_MS);
+  }, []);
 
   const applyState = useCallback((next: AuctionStatePayload, force = false) => {
     const prevAuction = stateRef.current?.auction;
@@ -90,6 +151,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     },
     [roundId, enabled, applyState],
   );
+  refreshRef.current = refresh;
 
   const scheduleRefresh = useCallback(() => {
     if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
@@ -188,6 +250,8 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       window.removeEventListener('online', onVisible);
       if (pollTimer) window.clearInterval(pollTimer);
       if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+      if (pendingWatchdogRef.current) window.clearTimeout(pendingWatchdogRef.current);
+      pendingRef.current = false;
       if (channelRef.current) {
         void getSupabase().removeChannel(channelRef.current);
         channelRef.current = null;
@@ -223,55 +287,119 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     return () => window.clearTimeout(id);
   }, [roundId, enabled, auctionId, auctionStatus, auctionEndsAt, clockOffsetMs, refresh, applyState]);
 
+  const reconcileAfterAction = useCallback(
+    async (opts: {
+      kind: 'bid' | 'pass';
+      auctionId: string;
+      amount?: number;
+      meId: string | null;
+      timeoutCode: string;
+    }) => {
+      forceNextRef.current = true;
+      try {
+        const next = await refresh(true);
+        if (opts.kind === 'bid' && bidLooksApplied(opts.auctionId, opts.amount ?? 0, opts.meId, next)) {
+          setError(null);
+          return next;
+        }
+        if (opts.kind === 'pass' && passLooksApplied(opts.auctionId, next)) {
+          setError(null);
+          return next;
+        }
+        setError(opts.timeoutCode);
+        return next;
+      } catch {
+        setError(opts.timeoutCode);
+        return null;
+      }
+    },
+    [refresh],
+  );
+
   const bid = useCallback(
     async (amount: number) => {
-      const auction = stateRef.current?.auction;
-      if (!auction || auction.status !== 'open' || pendingRef.current) return;
+      const snapshot = stateRef.current;
+      const auction = snapshot?.auction;
+      if (!auction || auction.status !== 'open') return;
+      if (pendingRef.current) {
+        setError('ACTION_IN_FLIGHT');
+        return;
+      }
       const min = auction.min_next_bid ?? auction.next_bid;
       if (min == null || !Number.isInteger(amount) || amount < min) return;
-      pendingRef.current = true;
-      setPending(true);
+
+      const auctionId = auction.id;
+      const meId = snapshot?.me_room_player_id ?? null;
+      const actionId = newClientActionId();
+      armPending();
       setError(null);
       try {
-        const next = await placeAuctionBid(auction.id, amount);
+        const next = await placeAuctionBid(auctionId, amount, actionId);
         return applyState(next, true);
       } catch (err) {
         const code = err instanceof Error ? err.message : 'UNKNOWN';
+        if (code === 'BID_TIMEOUT' || code === 'RPC_TIMEOUT') {
+          const reconciled = await reconcileAfterAction({
+            kind: 'bid',
+            auctionId,
+            amount,
+            meId,
+            timeoutCode: 'BID_TIMEOUT',
+          });
+          if (reconciled && bidLooksApplied(auctionId, amount, meId, reconciled)) {
+            return reconciled;
+          }
+          throw new Error('BID_TIMEOUT');
+        }
         setError(code);
         forceNextRef.current = true;
         await refresh(true).catch(() => undefined);
-        if (RESYNC_CODES.has(code)) {
-          /* state refreshed — surface code for UI */
-        }
         throw err;
       } finally {
-        pendingRef.current = false;
-        setPending(false);
+        clearPending();
       }
     },
-    [applyState, refresh],
+    [applyState, refresh, armPending, clearPending, reconcileAfterAction],
   );
 
   const pass = useCallback(async () => {
-    const auction = stateRef.current?.auction;
-    if (!auction || auction.status !== 'open' || pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(true);
+    const snapshot = stateRef.current;
+    const auction = snapshot?.auction;
+    if (!auction || auction.status !== 'open') return;
+    if (pendingRef.current) {
+      setError('ACTION_IN_FLIGHT');
+      return;
+    }
+
+    const auctionId = auction.id;
+    const actionId = newClientActionId();
+    armPending();
     setError(null);
     try {
-      const next = await passAuction(auction.id);
+      const next = await passAuction(auctionId, actionId);
       return applyState(next, true);
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
+      if (code === 'PASS_TIMEOUT' || code === 'RPC_TIMEOUT') {
+        const reconciled = await reconcileAfterAction({
+          kind: 'pass',
+          auctionId,
+          meId: snapshot?.me_room_player_id ?? null,
+          timeoutCode: 'PASS_TIMEOUT',
+        });
+        if (reconciled && passLooksApplied(auctionId, reconciled)) {
+          return reconciled;
+        }
+        throw new Error('PASS_TIMEOUT');
+      }
       setError(code);
       forceNextRef.current = true;
       await refresh(true).catch(() => undefined);
       throw err;
     } finally {
-      pendingRef.current = false;
-      setPending(false);
+      clearPending();
     }
-  }, [applyState, refresh]);
+  }, [applyState, refresh, armPending, clearPending, reconcileAfterAction]);
 
   return {
     state,

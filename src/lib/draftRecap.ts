@@ -226,9 +226,10 @@ function drawSquadCard(
 
   const gap = 8;
   const slotW = (w - pad * 2 - gap * 4) / 5;
-  const slotImgH = Math.min((h - 70) * 0.62, Math.max(72, slotW * 1.35));
-  const slotH = slotImgH + 32;
-  const slotY = y + 60;
+  // Prefer larger portraits — use more of the panel height when available.
+  const slotImgH = Math.min((h - 64) * 0.72, Math.max(88, slotW * 1.42));
+  const slotH = slotImgH + 36;
+  const slotY = y + 58;
 
   for (let i = 0; i < 5; i++) {
     const pick = squad.picks[i];
@@ -253,19 +254,20 @@ function drawSquadCard(
       if (img) {
         drawCover(ctx, img, sx + 2, slotY + 2, slotW - 4, slotImgH - 2, 12);
       } else {
-        ctx.fillStyle = '#303238';
+        // Should be rare — preloadRecapImages always supplies SVG data URIs on raster failure.
+        ctx.fillStyle = '#22242A';
         roundRect(ctx, sx + 2, slotY + 2, slotW - 4, slotImgH - 2, 12);
         ctx.fill();
-        ctx.fillStyle = '#A1A1AA';
-        ctx.font = '700 16px "Archivo Black", system-ui, sans-serif';
+        ctx.fillStyle = '#B9F52C';
+        ctx.font = '700 13px "Archivo Black", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText((pick.item_name[0] || '?').toUpperCase(), sx + slotW / 2, slotY + slotImgH / 2);
+        ctx.fillText((pick.item_name[0] || '?').toUpperCase(), sx + slotW / 2, slotY + slotImgH / 2 + 4);
         ctx.textAlign = 'left';
       }
 
       ctx.fillStyle = '#F5F5F5';
-      ctx.font = '600 10px "Space Grotesk", system-ui, sans-serif';
-      drawWrappedLines(ctx, pick.item_name, sx + 3, slotY + slotImgH + 12, slotW - 4, 12, 2);
+      ctx.font = '600 11px "Space Grotesk", system-ui, sans-serif';
+      drawWrappedLines(ctx, pick.item_name, sx + 3, slotY + slotImgH + 14, slotW - 4, 13, 2);
       ctx.fillStyle = '#B9F52C';
       ctx.font = '800 11px "Archivo Black", system-ui, sans-serif';
       const kind = pick.allocation_kind ?? (pick.is_auto_filled ? 'free_autofill' : 'purchased');
@@ -332,10 +334,28 @@ export async function renderDraftRecapDetailed(
       fittedCardH = Math.floor((maxGridH - Math.max(0, grid.rows - 1) * rowGap) / grid.rows);
       fittedCardH = Math.max(160, fittedCardH);
       totalGridH = grid.rows * fittedCardH + Math.max(0, grid.rows - 1) * rowGap;
+    } else if (totalGridH < maxGridH && grid.rows > 0) {
+      // Grow cards into unused fixed canvas height instead of leaving a dead footer band.
+      const extra = maxGridH - totalGridH;
+      fittedCardH += Math.floor(extra / grid.rows);
+      totalGridH = grid.rows * fittedCardH + Math.max(0, grid.rows - 1) * rowGap;
     }
   }
 
-  const h = spec.fixedH ?? Math.max(spec.minH, headerH + totalGridH + footerH + 28);
+  let h: number;
+  if (spec.fixedH) {
+    h = spec.fixedH;
+  } else {
+    const contentH = headerH + totalGridH + footerH + 28;
+    if (contentH < spec.minH && grid.rows > 0) {
+      const extra = spec.minH - contentH;
+      fittedCardH += Math.floor(extra / grid.rows);
+      totalGridH = grid.rows * fittedCardH + Math.max(0, grid.rows - 1) * rowGap;
+      h = headerH + totalGridH + footerH + 28;
+    } else {
+      h = contentH;
+    }
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = w * EXPORT_SCALE;

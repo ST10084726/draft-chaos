@@ -32,22 +32,22 @@ export function recapGridSpec(playerCount: number, format: RecapFormat, contentW
   const cardWidth = Math.floor((contentWidth - gapX * (cols - 1)) / cols);
 
   let cardHeight: number;
-  if (playerCount <= 2) cardHeight = format === 'landscape' ? 340 : 300;
-  else if (playerCount === 3) cardHeight = 272;
-  else if (playerCount === 4) cardHeight = 248;
-  else if (playerCount <= 6) cardHeight = 232;
-  else cardHeight = 218;
+  if (playerCount <= 2) cardHeight = format === 'landscape' ? 380 : 340;
+  else if (playerCount === 3) cardHeight = format === 'landscape' ? 320 : 300;
+  else if (playerCount === 4) cardHeight = 268;
+  else if (playerCount <= 6) cardHeight = 248;
+  else cardHeight = 228;
 
   return { cols, rows, cardWidth, cardHeight, gapX, gapY };
 }
 
-export function measureSquadCardHeight(cardWidth: number, slotPortraitRatio = 1.28): number {
+export function measureSquadCardHeight(cardWidth: number, slotPortraitRatio = 1.42): number {
   const pad = 14;
-  const meta = 62;
+  const meta = 58;
   const gap = 8;
   const slotW = (cardWidth - pad * 2 - gap * 4) / 5;
-  const slotImgH = Math.min(slotW * slotPortraitRatio, 118);
-  const nameBand = 34;
+  const slotImgH = Math.min(slotW * slotPortraitRatio, 140);
+  const nameBand = 38;
   return meta + slotImgH + nameBand + pad;
 }
 

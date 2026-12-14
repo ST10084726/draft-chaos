@@ -86,17 +86,91 @@ export async function startLiveAuction(
   mode: LiveAuctionStartMode = 'random',
   categorySlug?: string | null,
 ) {
+  return beginGamePrepare(roomId, mode, categorySlug);
+}
+
+export async function beginGamePrepare(
+  roomId: string,
+  mode: LiveAuctionStartMode = 'random',
+  categorySlug?: string | null,
+) {
   const supabase = getSupabase();
-  const { data, error } = await supabase.rpc('start_live_auction', {
+  const { data, error } = await supabase.rpc('begin_game_prepare', {
     p_room_id: roomId,
     p_mode: mode,
     p_category_slug: categorySlug ?? null,
   });
   if (error) {
-    logSupabaseRpcError('start_live_auction', error);
+    // Fallback when V3.18 SQL not applied yet — legacy immediate start
+    if (/function .*begin_game_prepare/i.test(error.message ?? '')) {
+      const legacy = await supabase.rpc('start_live_auction', {
+        p_room_id: roomId,
+        p_mode: mode,
+        p_category_slug: categorySlug ?? null,
+      });
+      if (legacy.error) {
+        logSupabaseRpcError('start_live_auction', legacy.error);
+        throw new Error(extractRpcError(legacy.error));
+      }
+      return legacy.data as { room: Room; already_started?: boolean; mode?: string };
+    }
+    logSupabaseRpcError('begin_game_prepare', error);
     throw new Error(extractRpcError(error));
   }
-  return data as { room: Room; already_started?: boolean; mode?: string };
+  return data as {
+    room: Room;
+    start_attempt_id?: string;
+    already_preparing?: boolean;
+    prepare_expires_at?: string;
+  };
+}
+
+export async function ackGamePrepare(roomId: string, attemptId: string) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('ack_game_prepare', {
+    p_room_id: roomId,
+    p_attempt_id: attemptId,
+  });
+  if (error) {
+    logSupabaseRpcError('ack_game_prepare', error);
+    throw new Error(extractRpcError(error));
+  }
+  return data as { ok: boolean; stale?: boolean; room: Room };
+}
+
+export async function advanceGamePrepare(roomId: string) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('advance_game_prepare', {
+    p_room_id: roomId,
+  });
+  if (error) {
+    logSupabaseRpcError('advance_game_prepare', error);
+    throw new Error(extractRpcError(error));
+  }
+  return data as {
+    room: Room;
+    advanced?: boolean;
+    phase?: string;
+    cancelled?: boolean;
+    fail_reason?: string;
+    failed_names?: string[];
+    countdown_ends_at?: string;
+    waiting_user_ids?: string[];
+    already_started?: boolean;
+  };
+}
+
+export async function cancelGamePrepare(roomId: string, reason = 'HOST_CANCELLED') {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('cancel_game_prepare', {
+    p_room_id: roomId,
+    p_reason: reason,
+  });
+  if (error) {
+    logSupabaseRpcError('cancel_game_prepare', error);
+    throw new Error(extractRpcError(error));
+  }
+  return data as { room: Room; cancelled?: boolean; fail_reason?: string; failed_names?: string[] };
 }
 
 export async function removePlayer(roomId: string, targetUserId: string) {

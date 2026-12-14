@@ -54,7 +54,7 @@ export function JoinModal({ open, onClose, onSubmit }: JoinModalProps) {
           <Check className="h-4 w-4" /> Jump In
         </button>
         <p className="mt-4 text-center text-xs text-white/40">
-          Multiplayer rooms arrive in Phase 2 — the lobby is being built.
+          Enter the 6-character room code from your host.
         </p>
       </div>
     </div>

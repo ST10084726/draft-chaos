@@ -7,14 +7,16 @@ import {
   leaveRoom,
   removePlayer,
   setAuctionPreferences,
+  setReady,
   startLiveAuction,
   updateRoomSettings,
   joinRoom,
   type LiveAuctionStartMode,
 } from '@/lib/roomsApi';
 import { loadIdentity, saveIdentity } from '@/lib/types';
-import { mapRoomError, type BrainrotIntensity } from '@/lib/gameTypes';
+import { getStartHandshake, mapRoomError, type BrainrotIntensity } from '@/lib/gameTypes';
 import { GamePhaseRouter } from '@/components/game/GamePhaseRouter';
+import { GameStartHandshake } from '@/components/game/GameStartHandshake';
 import { CATEGORY_GROUPS, PLAYABLE_CATEGORY_LIBRARY, categoryMatchesQuery } from '@/data/categories';
 
 export function LobbyPage() {
@@ -71,12 +73,30 @@ export function LobbyPage() {
   }, [me]);
 
   const isHost = Boolean(me?.is_host || (user && room && room.host_user_id === user.id));
-  const connectedCount = players.filter((p) => p.is_connected).length;
+  const connectedPlayers = players.filter((p) => p.is_connected);
+  const connectedCount = connectedPlayers.length;
+  const readyConnectedCount = connectedPlayers.filter((p) => p.is_ready).length;
+  const allConnectedReady =
+    connectedCount >= 2 && readyConnectedCount === connectedCount && connectedPlayers.every((p) => p.is_ready);
   const canStart =
     isHost &&
     room?.status === 'lobby' &&
-    connectedCount >= 2 &&
+    allConnectedReady &&
     (categoryMode !== 'choose' || Boolean(chosenSlug));
+
+  const onToggleReady = async () => {
+    if (!room || busy || !me) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await setReady(room.id, !me.is_ready);
+      await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'UNKNOWN');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const copyText = async (value: string, kind: 'code' | 'link') => {
     try {
@@ -212,8 +232,24 @@ export function LobbyPage() {
   }
 
   const actionFriendly = actionError ? mapRoomError(actionError) : null;
-  const inGame = room.status !== 'lobby';
+  const handshake = getStartHandshake(room);
+  const prepareFailed =
+    room.status === 'lobby' && handshake?.phase === 'failed' ? handshake : null;
+  const inPreparing = room.status === 'preparing';
+  const inGame = room.status !== 'lobby' && !inPreparing;
   const inArena = room.status === 'auctioning' || room.status === 'drafting';
+
+  if (inPreparing) {
+    return (
+      <GameStartHandshake
+        room={room}
+        players={players}
+        me={me}
+        isHost={isHost}
+        onRoomRefresh={refresh}
+      />
+    );
+  }
 
   if (inGame) {
     return (
@@ -239,6 +275,18 @@ export function LobbyPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 animate-slide-up">
+      {prepareFailed && (
+        <div className="mb-4 rounded-xl border border-warning-400/30 bg-warning-400/10 px-4 py-3 text-sm">
+          <p className="font-medium text-warning-300">
+            {mapRoomError(prepareFailed.fail_reason ?? 'PREPARE_FAILED').title}
+          </p>
+          <p className="mt-1 text-white/60">
+            {(prepareFailed.failed_names ?? []).length > 0
+              ? `Could not load: ${(prepareFailed.failed_names ?? []).join(', ')}. Ready up again.`
+              : mapRoomError(prepareFailed.fail_reason ?? 'PREPARE_FAILED').hint}
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-display uppercase tracking-[0.25em] text-white/40">Lobby</p>
@@ -261,9 +309,12 @@ export function LobbyPage() {
 
       <div className="mt-6 space-y-4">
           <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-display text-xs uppercase text-white/50">Players</h2>
-              <span className="chip">{connectedCount}/{room.max_players} connected</span>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <span className="chip">{connectedCount}/{room.max_players} connected</span>
+                <span className="chip">{readyConnectedCount}/{Math.max(connectedCount, 1)} ready</span>
+              </div>
             </div>
             <ul className="space-y-2">
               {players.map((p) => (
@@ -283,7 +334,13 @@ export function LobbyPage() {
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-[11px] text-white/40">{p.is_connected ? 'Connected' : 'Reconnecting…'}</p>
+                    <p className="text-[11px] text-white/40">
+                      {p.is_connected ? 'Connected' : 'Disconnected'}
+                      {' · '}
+                      <span className={p.is_ready && p.is_connected ? 'text-lime-300' : 'text-white/35'}>
+                        {p.is_connected ? (p.is_ready ? 'Ready' : 'Not ready') : 'Not ready'}
+                      </span>
+                    </p>
                   </div>
                   {isHost && p.user_id !== me.user_id && (
                     <button
@@ -292,6 +349,7 @@ export function LobbyPage() {
                       disabled={busy}
                       onClick={() => void onRemove(p.user_id)}
                       aria-label={`Remove ${p.display_name}`}
+                      title={p.is_connected ? `Remove ${p.display_name}` : 'Remove disconnected player'}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -299,6 +357,18 @@ export function LobbyPage() {
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              className={`mt-3 w-full rounded-xl border px-3 py-2.5 text-sm font-display uppercase ${
+                me.is_ready
+                  ? 'border-lime-400/50 bg-lime-400/15 text-lime-200'
+                  : 'border-white/15 bg-white/[0.04] text-white/80 hover:border-lime-400/30'
+              }`}
+              disabled={busy || !me.is_connected}
+              onClick={() => void onToggleReady()}
+            >
+              {busy ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : me.is_ready ? 'Unready' : 'Ready up'}
+            </button>
           </section>
 
           {isHost ? (
@@ -377,9 +447,11 @@ export function LobbyPage() {
             </section>
           ) : (
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-lime-300" />
-              <p className="mt-3 font-display text-sm uppercase">Waiting for Host</p>
-              <p className="mt-1 text-sm text-white/50">The game starts for everyone when the host hits Start.</p>
+              <p className="font-display text-sm uppercase">Waiting for Host</p>
+              <p className="mt-1 text-sm text-white/50">
+                Ready up below, then the host starts once everyone connected is ready ({readyConnectedCount}/
+                {connectedCount}).
+              </p>
             </div>
           )}
 
@@ -464,9 +536,11 @@ export function LobbyPage() {
                 <p className="text-center text-xs text-white/40">
                   {connectedCount < 2
                     ? `Need at least 2 connected players (${connectedCount}/2)`
-                    : categoryMode === 'choose' && !chosenSlug
-                      ? 'Pick a category first'
-                      : 'Waiting…'}
+                    : !allConnectedReady
+                      ? `Everyone connected must ready up (${readyConnectedCount}/${connectedCount}) — including you`
+                      : categoryMode === 'choose' && !chosenSlug
+                        ? 'Pick a category first'
+                        : 'Waiting…'}
                 </p>
               )}
             </>
