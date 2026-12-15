@@ -40,11 +40,15 @@ function bidLooksApplied(
     // Lot advanced — bid may have closed the item early; treat as settled.
     return true;
   }
-  return (
-    next.auction.highest_bidder_id === meId &&
-    typeof next.auction.current_bid === 'number' &&
-    next.auction.current_bid >= amount
-  );
+  if (next.me?.is_leading && typeof next.auction.current_bid === 'number' && next.auction.current_bid >= amount) {
+    return true;
+  }
+  // Bid committed then outbid: current floor reached our amount (or higher).
+  if (typeof next.auction.current_bid === 'number' && next.auction.current_bid >= amount) {
+    const meRow = next.players?.find((p) => p.room_player_id === meId);
+    if (meRow?.has_bid_this_auction || next.auction.highest_bidder_id === meId) return true;
+  }
+  return false;
 }
 
 function passLooksApplied(
@@ -62,10 +66,19 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
   const channelRef = useRef<ReturnType<ReturnType<typeof getSupabase>['channel']> | null>(null);
   const pendingRef = useRef(false);
   const pendingWatchdogRef = useRef<number | undefined>(undefined);
   const finalizeLock = useRef(false);
+  const finalizeBackoffUntilRef = useRef(0);
+  const lastActionRef = useRef<{
+    kind: 'bid' | 'pass';
+    auctionId: string;
+    amount?: number;
+    meId: string | null;
+    actionId: string;
+  } | null>(null);
   const stateRef = useRef<AuctionStatePayload | null>(null);
   const refreshTimerRef = useRef<number | undefined>(undefined);
   const auctionIdRef = useRef<string | null>(null);
@@ -93,7 +106,18 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       if (actionGenRef.current !== gen) return;
       pendingRef.current = false;
       setPending(false);
-      setError('BID_TIMEOUT');
+      const action = lastActionRef.current;
+      const live = stateRef.current;
+      if (
+        action?.kind === 'bid' &&
+        bidLooksApplied(action.auctionId, action.amount ?? 0, action.meId, live)
+      ) {
+        setError(null);
+      } else if (action?.kind === 'pass' && passLooksApplied(action.auctionId, live)) {
+        setError(null);
+      } else {
+        setError(action?.kind === 'pass' ? 'PASS_TIMEOUT' : 'BID_TIMEOUT');
+      }
       forceNextRef.current = true;
       void refreshRef.current(true).catch(() => undefined);
     }, PENDING_WATCHDOG_MS);
@@ -123,6 +147,18 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     setState(next);
     auctionIdRef.current = next.auction?.id ?? null;
     setError(null);
+
+    const action = lastActionRef.current;
+    if (
+      (action?.kind === 'bid' &&
+        bidLooksApplied(action.auctionId, action.amount ?? 0, action.meId, next)) ||
+      (action?.kind === 'pass' && passLooksApplied(action.auctionId, next))
+    ) {
+      lastActionRef.current = null;
+    }
+    if (next.auction?.status !== 'open' || (next.auction?.ends_at && remainingMs(next.auction.ends_at, 0) > 0)) {
+      setFinalizing(false);
+    }
     return next;
   }, []);
 
@@ -154,11 +190,14 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   refreshRef.current = refresh;
 
   const scheduleRefresh = useCallback(() => {
+    // While a bid/pass is in flight, coalesce harder — avoid stacking get_auction_state
+    // on the same locks the pending RPC may still hold.
+    const delay = pendingRef.current ? Math.max(REFRESH_DEBOUNCE_MS, 450) : REFRESH_DEBOUNCE_MS;
     if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = window.setTimeout(() => {
       refreshTimerRef.current = undefined;
       void refresh(false).catch(() => undefined);
-    }, REFRESH_DEBOUNCE_MS);
+    }, delay);
   }, [refresh]);
 
   useEffect(() => {
@@ -264,16 +303,35 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
   const auctionEndsAt = state?.auction?.ends_at;
 
   useEffect(() => {
-    if (!roundId || !enabled || !auctionId || auctionStatus !== 'open' || !auctionEndsAt) return;
+    if (!roundId || !enabled || !auctionId || auctionStatus !== 'open' || !auctionEndsAt) {
+      setFinalizing(false);
+      return;
+    }
+    // Use live clock offset at schedule time only — do NOT re-arm finalize whenever
+    // refresh tweaks clockOffsetMs (that caused zero-second finalize thrash).
     const ms = remainingMs(auctionEndsAt, clockOffsetMs);
     const run = () => {
       if (finalizeLock.current) return;
+      if (Date.now() < finalizeBackoffUntilRef.current) return;
       finalizeLock.current = true;
+      setFinalizing(true);
       void finalizeAuction(auctionId)
-        .then((next) => applyState(next, true))
-        .catch(() => {
+        .then((next) => {
+          finalizeBackoffUntilRef.current = 0;
+          applyState(next, true);
+        })
+        .catch((err) => {
+          const code = err instanceof Error ? err.message : 'UNKNOWN';
+          // Back off so every client does not hammer finalize on the same past deadline.
+          const delay = code === 'TIMER_NOT_EXPIRED' ? 1200 : 2500;
+          finalizeBackoffUntilRef.current = Date.now() + delay;
           forceNextRef.current = true;
           void refresh(true).catch(() => undefined);
+          window.setTimeout(() => {
+            if (stateRef.current?.auction?.id === auctionId && stateRef.current.auction.status === 'open') {
+              setFinalizing(true);
+            }
+          }, delay);
         })
         .finally(() => {
           finalizeLock.current = false;
@@ -283,9 +341,11 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       run();
       return;
     }
+    setFinalizing(false);
     const id = window.setTimeout(run, ms + 80);
     return () => window.clearTimeout(id);
-  }, [roundId, enabled, auctionId, auctionStatus, auctionEndsAt, clockOffsetMs, refresh, applyState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clockOffsetMs read once per ends_at change
+  }, [roundId, enabled, auctionId, auctionStatus, auctionEndsAt, refresh, applyState]);
 
   const reconcileAfterAction = useCallback(
     async (opts: {
@@ -295,6 +355,17 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       meId: string | null;
       timeoutCode: string;
     }) => {
+      // Prefer already-applied realtime state before another RPC under contention.
+      const live = stateRef.current;
+      if (opts.kind === 'bid' && bidLooksApplied(opts.auctionId, opts.amount ?? 0, opts.meId, live)) {
+        setError(null);
+        return live;
+      }
+      if (opts.kind === 'pass' && passLooksApplied(opts.auctionId, live)) {
+        setError(null);
+        return live;
+      }
+
       forceNextRef.current = true;
       try {
         const next = await refresh(true);
@@ -306,9 +377,28 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
           setError(null);
           return next;
         }
+        // Refresh succeeded but outcome unclear — keep timeout only if still unresolved.
+        if (
+          opts.kind === 'bid' &&
+          bidLooksApplied(opts.auctionId, opts.amount ?? 0, opts.meId, stateRef.current)
+        ) {
+          setError(null);
+          return stateRef.current;
+        }
         setError(opts.timeoutCode);
         return next;
       } catch {
+        if (
+          opts.kind === 'bid' &&
+          bidLooksApplied(opts.auctionId, opts.amount ?? 0, opts.meId, stateRef.current)
+        ) {
+          setError(null);
+          return stateRef.current;
+        }
+        if (opts.kind === 'pass' && passLooksApplied(opts.auctionId, stateRef.current)) {
+          setError(null);
+          return stateRef.current;
+        }
         setError(opts.timeoutCode);
         return null;
       }
@@ -331,10 +421,12 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
       const auctionId = auction.id;
       const meId = snapshot?.me_room_player_id ?? null;
       const actionId = newClientActionId();
+      lastActionRef.current = { kind: 'bid', auctionId, amount, meId, actionId };
       armPending();
       setError(null);
       try {
         const next = await placeAuctionBid(auctionId, amount, actionId);
+        lastActionRef.current = null;
         return applyState(next, true);
       } catch (err) {
         const code = err instanceof Error ? err.message : 'UNKNOWN';
@@ -347,6 +439,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
             timeoutCode: 'BID_TIMEOUT',
           });
           if (reconciled && bidLooksApplied(auctionId, amount, meId, reconciled)) {
+            lastActionRef.current = null;
             return reconciled;
           }
           throw new Error('BID_TIMEOUT');
@@ -372,11 +465,14 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     }
 
     const auctionId = auction.id;
+    const meId = snapshot?.me_room_player_id ?? null;
     const actionId = newClientActionId();
+    lastActionRef.current = { kind: 'pass', auctionId, meId, actionId };
     armPending();
     setError(null);
     try {
       const next = await passAuction(auctionId, actionId);
+      lastActionRef.current = null;
       return applyState(next, true);
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
@@ -384,10 +480,11 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
         const reconciled = await reconcileAfterAction({
           kind: 'pass',
           auctionId,
-          meId: snapshot?.me_room_player_id ?? null,
+          meId,
           timeoutCode: 'PASS_TIMEOUT',
         });
         if (reconciled && passLooksApplied(auctionId, reconciled)) {
+          lastActionRef.current = null;
           return reconciled;
         }
         throw new Error('PASS_TIMEOUT');
@@ -407,6 +504,7 @@ export function useAuctionState(roundId: string | undefined, enabled: boolean) {
     loading,
     error,
     pending,
+    finalizing,
     refresh,
     bid,
     pass,

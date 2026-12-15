@@ -64,7 +64,7 @@ function bidBlockedReason(meState: AuctionStatePayload['me'] | undefined): strin
 
 export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props) {
   const navigate = useNavigate();
-  const { state, clockOffsetMs, loading, error, pending, bid, pass } = useAuctionState(
+  const { state, clockOffsetMs, loading, error, pending, finalizing, bid, pass } = useAuctionState(
     round.id,
     round.status === 'auctioning' || room.status === 'auctioning',
   );
@@ -111,7 +111,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
     );
   }, [notificationList]);
   const meState = state?.me;
-  const friendly = error ? mapRoomError(error) : null;
+  const hideTimeoutWhileLeading =
+    Boolean(state?.me?.is_leading) &&
+    (error === 'BID_TIMEOUT' || error === 'RPC_TIMEOUT' || error === 'STATE_TIMEOUT');
+  const friendly = error && !hideTimeoutWhileLeading ? mapRoomError(error) : null;
   const categorySlug = round.selected_category_slug ?? null;
   const squads = useMemo(() => state?.squads ?? [], [state?.squads]);
   const connectedByPlayerId = useMemo(() => {
@@ -569,6 +572,17 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         </div>
       )}
 
+      {finalizing && auction.status === 'open' ? (
+        <div
+          data-testid="arena-finalising"
+          className="mb-2 rounded-lg border border-[#B9F52C]/35 bg-[#B9F52C]/10 px-3 py-1.5 text-center"
+        >
+          <p className="font-display text-[10px] uppercase tracking-wide text-[#B9F52C]">
+            Finalising auction…
+          </p>
+        </div>
+      ) : null}
+
       {statusFlash ? (
         <div
           className="mb-2 rounded-lg border border-[#303238]/90 bg-[#22242A]/80 px-3 py-1.5 text-center"
@@ -589,10 +603,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,13rem)_1fr] lg:items-center lg:gap-4">
+      <div className="flex flex-col gap-3 @container/auction-item lg:grid lg:grid-cols-[minmax(0,min(28%,11rem))_minmax(0,1fr)] lg:items-start lg:gap-4">
         <div
           key={itemEnterKey}
-          className="relative mx-auto w-full max-h-[min(26dvh,11rem)] max-w-[min(70vw,12rem)] shrink-0 animate-slide-up motion-reduce:animate-none lg:max-h-none lg:max-w-[13rem]"
+          className="relative mx-auto w-full max-h-[min(26dvh,11rem)] max-w-[min(70vw,12rem)] shrink-0 animate-slide-up motion-reduce:animate-none lg:mx-0 lg:max-h-[min(42vh,14rem)] lg:max-w-full lg:w-full"
         >
           {item ? (
             <ItemImage
@@ -605,7 +619,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               size="portrait"
               priority
               rounded="2xl"
-              className="mx-auto !h-full !max-h-[min(26dvh,11rem)] !w-auto lg:!max-h-none"
+              className="mx-auto !h-full !max-h-[min(26dvh,11rem)] !w-auto lg:!max-h-[min(42vh,14rem)] lg:!w-full lg:!max-w-full lg:object-contain"
             />
           ) : (
             <div className="aspect-[3/4] w-full rounded-2xl border border-dashed border-[#303238] text-[#A1A1AA]">
@@ -622,13 +636,13 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
             </div>
           ) : null}
         </div>
-        <div className="space-y-3 text-center lg:text-left">
+        <div className="min-w-0 space-y-3 text-center lg:text-left">
           <h2
             key={`name-d-${itemEnterKey}`}
-            className="hidden font-display text-3xl uppercase leading-none text-[#F5F5F5] animate-slide-up motion-reduce:animate-none lg:block lg:text-4xl"
-            title={item?.name}
+            data-testid="arena-desktop-item-name"
+            className="hidden min-w-0 break-words font-display text-[clamp(1.25rem,2.6vw,2.25rem)] uppercase leading-tight text-[#F5F5F5] animate-slide-up motion-reduce:animate-none lg:block"
           >
-            <span className="line-clamp-2">{item?.name ?? '—'}</span>
+            {item?.name ?? '—'}
           </h2>
           <div className="flex flex-wrap items-end justify-center gap-5 lg:justify-start">
             <div>
@@ -644,10 +658,10 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               </p>
             </div>
             {showLeader ? (
-              <div>
+              <div className="min-w-0 max-w-full">
                 <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">In the lead</p>
                 <p
-                  className={`text-sm font-semibold text-[#F5F5F5] ${
+                  className={`break-words text-sm font-semibold text-[#F5F5F5] ${
                     meState?.is_leading ? 'text-[#B9F52C] animate-pulse-glow motion-reduce:animate-none rounded-md px-1' : ''
                   }`}
                 >
@@ -880,7 +894,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
               <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-[#17191E]/35 p-2">
                 <h2
                   key={`mobile-name-${itemEnterKey}`}
-                  className="shrink-0 px-1 text-center font-display text-base uppercase leading-snug text-[#F5F5F5] max-[400px]:text-sm"
+                  className="min-w-0 shrink-0 break-words px-1 text-center font-display text-[clamp(0.85rem,3.8vw,1.05rem)] uppercase leading-snug text-[#F5F5F5]"
                   data-testid="arena-mobile-item-name"
                 >
                   {item?.name ?? '—'}
@@ -937,7 +951,7 @@ export function AuctionBoard({ room, round, players, me, onRoomRefresh }: Props)
                     </p>
                   </div>
                   {showLeader ? (
-                    <p className="min-w-0 max-w-[55%] truncate text-right text-[11px] font-semibold text-[#F5F5F5]">
+                    <p className="min-w-0 max-w-[58%] break-words text-right text-[11px] font-semibold leading-snug text-[#F5F5F5]">
                       <span className="text-[9px] font-semibold uppercase text-[#A1A1AA]">Lead </span>
                       <span className={meState?.is_leading ? 'text-[#B9F52C]' : ''}>
                         {`${auction.highest_bidder_avatar ?? ''} ${auction.highest_bidder_name ?? ''}`.trim()}

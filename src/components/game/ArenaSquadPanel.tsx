@@ -122,7 +122,7 @@ function PickSlotsVertical({
                   rounded="lg"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#F5F5F5]" title={pick.item_name}>
+                  <p className="break-words text-sm font-semibold leading-snug text-[#F5F5F5]">
                     {pick.item_name}
                   </p>
                   <p
